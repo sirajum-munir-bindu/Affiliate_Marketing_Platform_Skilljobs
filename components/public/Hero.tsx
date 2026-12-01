@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, CheckCircle2, ShieldCheck, Users, Play } from "lucide-react";
+import { ArrowRight, CheckCircle2, ShieldCheck, Users, Play, X } from "lucide-react";
 
 export interface HeroVideoSettings {
   title?: string;
@@ -22,6 +22,17 @@ interface HeroProps {
 
 export function Hero({ videoSettings }: HeroProps = {}) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(true);
+
+  // Track screen size to ensure ONLY ONE iframe is ever rendered in the DOM (prevents double audio / echo)
+  useEffect(() => {
+    const handleResize = () => {
+      setIsDesktop(window.innerWidth >= 1024);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const title = videoSettings?.title || "স্কিলজবস অ্যাফিলিয়েশন প্রোগ্রাম";
   const subtitle = videoSettings?.subtitle || "অফিসিয়াল ভিডিও গাইড";
@@ -31,101 +42,118 @@ export function Hero({ videoSettings }: HeroProps = {}) {
   const embedUrl = videoSettings?.embedUrl || "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0";
   const isEnabled = videoSettings?.isEnabled !== false;
 
-  const videoShowcase = (
-    <div className="relative mx-auto max-w-lg lg:max-w-none">
-      {/* Decorative Accent Badges */}
-      {/* Top-left Orange Shape */}
-      <div
-        className="hidden sm:block absolute -top-3 -left-3 sm:-top-5 sm:-left-5 w-20 sm:w-28 h-20 sm:h-28 bg-[#F59E0B] rounded-3xl -z-10 shadow-lg shadow-amber-500/20"
-        aria-hidden="true"
-      />
+  const renderVideoShowcase = (slot: "mobile" | "desktop") => {
+    // CRITICAL: Strictly render the iframe ONLY in the active visible viewport slot
+    // This permanently prevents duplicate iframes from mounting simultaneously and creating an audio echo
+    const isTargetSlot = (slot === "desktop" && isDesktop) || (slot === "mobile" && !isDesktop);
+    const shouldRenderIframe = isPlaying && isTargetSlot;
 
-      {/* Bottom-right Green Shape */}
-      <div
-        className="hidden sm:block absolute -bottom-3 -right-3 sm:-bottom-5 sm:-right-5 w-20 sm:w-28 h-20 sm:h-28 bg-[#10B981] rounded-3xl -z-10 shadow-lg shadow-emerald-500/20"
-        aria-hidden="true"
-      />
+    return (
+      <div className="relative mx-auto max-w-lg lg:max-w-none">
+        {/* Decorative Accent Badges */}
+        <div
+          className="hidden sm:block absolute -top-3 -left-3 sm:-top-5 sm:-left-5 w-20 sm:w-28 h-20 sm:h-28 bg-[#F59E0B] rounded-3xl -z-10 shadow-lg shadow-amber-500/20"
+          aria-hidden="true"
+        />
 
-      {/* Video Player Card */}
-      <div className="relative aspect-video rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8 border-white bg-slate-900">
-        {isPlaying ? (
-          <iframe
-            className="w-full h-full"
-            src={embedUrl}
-            title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-          />
-        ) : (
-          <div
-            onClick={() => setIsPlaying(true)}
-            className="relative w-full h-full cursor-pointer group"
-            role="button"
-            tabIndex={0}
-            aria-label="ভিডিও চালু করুন"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") setIsPlaying(true);
-            }}
-          >
-            <Image
-              src={thumbnailUrl}
-              alt={title}
-              fill
-              priority
-              className="object-cover group-hover:scale-105 transition-transform duration-500"
-            />
+        <div
+          className="hidden sm:block absolute -bottom-3 -right-3 sm:-bottom-5 sm:-right-5 w-20 sm:w-28 h-20 sm:h-28 bg-[#10B981] rounded-3xl -z-10 shadow-lg shadow-emerald-500/20"
+          aria-hidden="true"
+        />
 
-            {/* Gradient Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 group-hover:bg-black/40 transition-colors" />
+        {/* Video Player Card */}
+        <div className="relative aspect-video rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8 border-white bg-slate-900">
+          {shouldRenderIframe ? (
+            <div className="relative w-full h-full">
+              <iframe
+                className="w-full h-full"
+                src={embedUrl}
+                title={title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+              {/* Close/Stop video button */}
+              <button
+                type="button"
+                onClick={() => setIsPlaying(false)}
+                className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/75 hover:bg-black text-white text-[11px] font-bold border border-white/20 backdrop-blur-md shadow-lg transition-all active:scale-95 cursor-pointer"
+                title="ভিডিও বন্ধ করুন"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>বন্ধ করুন</span>
+              </button>
+            </div>
+          ) : (
+            <div
+              onClick={() => setIsPlaying(true)}
+              className="relative w-full h-full cursor-pointer group"
+              role="button"
+              tabIndex={0}
+              aria-label="ভিডিও চালু করুন"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") setIsPlaying(true);
+              }}
+            >
+              <Image
+                src={thumbnailUrl}
+                alt={title}
+                fill
+                priority
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+              />
 
-            {/* Top Bar inside Video Preview */}
-            <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-white drop-shadow-lg z-10">
-              <div className="flex items-center gap-2.5 sm:gap-3 bg-black/40 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border border-white/15">
-                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0">
-                  <Image
-                    src="/images/icon.png"
-                    alt="Logo Icon"
-                    width={44}
-                    height={44}
-                    priority
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div>
-                  <span className="text-xs sm:text-sm font-bold block leading-tight text-white drop-shadow">
-                    {title}
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-200 block">
-                    {subtitle}
-                  </span>
+              {/* Gradient Overlay */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 group-hover:bg-black/40 transition-colors" />
+
+              {/* Top Bar inside Video Preview */}
+              <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-white drop-shadow-lg z-10">
+                <div className="flex items-center gap-2.5 sm:gap-3 bg-black/40 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border border-white/15">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0">
+                    <Image
+                      src="/images/icon.png"
+                      alt="Logo Icon"
+                      width={44}
+                      height={44}
+                      priority
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-xs sm:text-sm font-bold block leading-tight text-white drop-shadow">
+                      {title}
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-medium text-slate-200 block">
+                      {subtitle}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Centered Play Button */}
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="relative flex items-center justify-center">
-                <span className="absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white/40 animate-ping" />
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/95 text-[#E53945] flex items-center justify-center shadow-2xl group-hover:scale-110 group-active:scale-95 transition-all">
-                  <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-current ml-1" />
+              {/* Centered Play Button */}
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="relative flex items-center justify-center">
+                  <span className="absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white/40 animate-ping" />
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/95 text-[#E53945] flex items-center justify-center shadow-2xl group-hover:scale-110 group-active:scale-95 transition-all">
+                    <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-current ml-1" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Bottom Duration & Progress Bar */}
-            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] sm:text-xs font-medium text-white/90 drop-shadow">
-              <span className="bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-xs">
-                {durationText}
-              </span>
-              <span className="bg-[#E53945] px-2 py-0.5 rounded-md font-semibold text-white">
-                {buttonText}
-              </span>
+              {/* Bottom Duration & Progress Bar */}
+              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] sm:text-xs font-medium text-white/90 drop-shadow">
+                <span className="bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-xs">
+                  {durationText}
+                </span>
+                <span className="bg-[#E53945] px-2 py-0.5 rounded-md font-semibold text-white">
+                  {buttonText}
+                </span>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-white via-[#F8FAFC] to-[#F1F5F9] pt-12 pb-20 lg:pt-20 lg:pb-28">
@@ -159,7 +187,7 @@ export function Hero({ videoSettings }: HeroProps = {}) {
             {/* Mobile Video Showcase (visible on phone/tablet, hidden on desktop lg+) */}
             {isEnabled && (
               <div className="block lg:hidden pt-3 pb-2">
-                {videoShowcase}
+                {renderVideoShowcase("mobile")}
               </div>
             )}
 
@@ -202,7 +230,7 @@ export function Hero({ videoSettings }: HeroProps = {}) {
           {/* Desktop Right Column: Video Showcase (visible on desktop lg+, hidden on mobile) */}
           {isEnabled && (
             <div className="hidden lg:block lg:col-span-5 relative">
-              {videoShowcase}
+              {renderVideoShowcase("desktop")}
             </div>
           )}
 

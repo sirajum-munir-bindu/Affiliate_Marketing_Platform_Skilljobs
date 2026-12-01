@@ -13,7 +13,9 @@ import {
   RotateCcw,
   Trash2,
   Loader2,
-  ShieldAlert
+  ShieldAlert,
+  Eye,
+  FileText
 } from "lucide-react";
 
 interface Props {
@@ -49,6 +51,17 @@ export function ApplicationsTable({ initialApplications }: Props) {
   // Delete confirmation modal
   const [appToDelete, setAppToDelete] = useState<MockAffiliateApplication | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Identity evidence preview modal
+  const [appToInspectEvidence, setAppToInspectEvidence] =
+    useState<MockAffiliateApplication | null>(null);
+
+  const getIdentityLabel = (type?: string) => {
+    if (type === "BIRTH_CERTIFICATE") return "জন্ম নিবন্ধন";
+    if (type === "NATIONAL_ID") return "NID কার্ড";
+    if (type === "PASSPORT") return "পাসপোর্ট";
+    return "ডকুমেন্ট";
+  };
 
   const filteredApps = apps.filter((a) => {
     const q = searchTerm.toLowerCase().trim();
@@ -317,6 +330,7 @@ export function ApplicationsTable({ initialApplications }: Props) {
                 <th className="py-3.5 px-4">প্রচার চ্যানেল</th>
                 <th className="py-3.5 px-4">মার্কেটিং অভিজ্ঞতা</th>
                 <th className="py-3.5 px-4">যোগদানের কারণ</th>
+                <th className="py-3.5 px-4">পরিচয় প্রমাণ</th>
                 <th className="py-3.5 px-4">স্ট্যাটাস</th>
                 <th className="py-3.5 px-4 text-right">পদক্ষেপ</th>
               </tr>
@@ -324,7 +338,7 @@ export function ApplicationsTable({ initialApplications }: Props) {
             <tbody className="divide-y divide-slate-100 text-[#172033]">
               {filteredApps.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
                     কোনো আবেদন পাওয়া যায়নি।
                   </td>
                 </tr>
@@ -346,6 +360,20 @@ export function ApplicationsTable({ initialApplications }: Props) {
                       </td>
                       <td className="py-3.5 px-4 max-w-[180px] truncate">{app.marketingExperience}</td>
                       <td className="py-3.5 px-4 max-w-[180px] truncate">{app.whyJoin}</td>
+                      <td className="py-3.5 px-4">
+                        {app.identityEvidence ? (
+                          <button
+                            type="button"
+                            onClick={() => setAppToInspectEvidence(app)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{getIdentityLabel(app.identityEvidence.type)}</span>
+                          </button>
+                        ) : (
+                          <span className="text-slate-400 text-[11px]">—</span>
+                        )}
+                      </td>
                       <td className="py-3.5 px-4">
                         {app.status === "PENDING" && (
                           <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1 w-max">
@@ -769,6 +797,99 @@ export function ApplicationsTable({ initialApplications }: Props) {
               >
                 {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>হ্যাঁ, ডিলিট করুন</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* IDENTITY EVIDENCE MODAL */}
+      {appToInspectEvidence && appToInspectEvidence.identityEvidence && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs"
+            onClick={() => setAppToInspectEvidence(null)}
+          />
+          <div className="relative z-10 bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-black text-base text-slate-900">
+                    {appToInspectEvidence.fullName} — পরিচয়পত্র প্রমাণ
+                  </h3>
+                  <p className="text-[11px] text-slate-500">{appToInspectEvidence.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAppToInspectEvidence(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
+              <div>
+                <span className="text-[10px] font-bold text-slate-500 block">ডকুমেন্টের ধরন</span>
+                <span className="font-black text-slate-900">
+                  {getIdentityLabel(appToInspectEvidence.identityEvidence.type)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold text-slate-500 block">ডকুমেন্ট নম্বর</span>
+                <span className="font-mono font-black text-blue-700">
+                  {appToInspectEvidence.identityEvidence.number}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold text-slate-500 block">অতিরিক্ত তথ্য</span>
+                <span className="font-semibold text-slate-800">
+                  {appToInspectEvidence.identityEvidence.info || "—"}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className={`grid grid-cols-1 ${
+                appToInspectEvidence.identityEvidence.backImage ? "sm:grid-cols-2" : ""
+              } gap-4`}
+            >
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-slate-700 block">মূল / সামনের ছবি</span>
+                <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-100">
+                  <img
+                    src={appToInspectEvidence.identityEvidence.frontImage}
+                    alt="Document front"
+                    className="w-full max-h-72 object-contain"
+                  />
+                </div>
+              </div>
+
+              {appToInspectEvidence.identityEvidence.backImage && (
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-slate-700 block">পেছনের ছবি</span>
+                  <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-100">
+                    <img
+                      src={appToInspectEvidence.identityEvidence.backImage}
+                      alt="Document back"
+                      className="w-full max-h-72 object-contain"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setAppToInspectEvidence(null)}
+                className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+              >
+                বন্ধ করুন
               </button>
             </div>
           </div>

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
+import {
+  sendAffiliateApprovedEmail,
+  sendAffiliateRejectedEmail,
+} from "@/lib/auth/affiliate-status-mail";
 
 export async function GET() {
   try {
@@ -76,7 +80,29 @@ export async function PUT(req: Request) {
       );
     }
 
+    const before = await DataService.getMarketerById(id);
     const updated = await DataService.updateMarketer(id, updateData, session.email);
+
+    if (before?.status !== "APPROVED" && updated.status === "APPROVED") {
+      let loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/login`;
+      try {
+        const u = new URL(req.url);
+        if (u.origin && u.origin !== "null") loginUrl = `${u.origin}/login`;
+      } catch {}
+      await sendAffiliateApprovedEmail({
+        to: updated.userEmail,
+        userName: updated.userName,
+        referralCode: updated.referralCode,
+        loginUrl,
+      });
+    } else if (before?.status !== "REJECTED" && updated.status === "REJECTED") {
+      await sendAffiliateRejectedEmail({
+        to: updated.userEmail,
+        userName: updated.userName,
+        reason: updated.rejectionReason,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       message: "মার্কেটারের তথ্য সফলভাবে আপডেট করা হয়েছে!",

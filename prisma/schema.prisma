@@ -33,6 +33,16 @@ enum CourseStatus {
   ARCHIVED
 }
 
+enum ProductType {
+  PHYSICAL
+  DIGITAL
+}
+
+enum CatalogItemType {
+  COURSE
+  PRODUCT
+}
+
 enum OrderStatus {
   PENDING_PAYMENT
   PAYMENT_REVIEW
@@ -83,25 +93,26 @@ enum PayoutMethod {
 }
 
 model User {
-  id            String      @id @default(cuid())
-  name          String
-  email         String      @unique
-  phone         String      @unique
-  passwordHash  String
-  role          UserRole    @default(STUDENT)
-  status        UserStatus  @default(ACTIVE)
-  avatarUrl     String?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  phone        String     @unique
+  passwordHash String
+  role         UserRole   @default(STUDENT)
+  status       UserStatus @default(ACTIVE)
+  avatarUrl    String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
-  marketerProfile     MarketerProfile?
-  affiliateApp        AffiliateApplication?
-  orders              Order[]              @relation("CustomerOrders")
-  enrollments         Enrollment[]
-  notifications       Notification[]
-  auditLogs           AuditLog[]           @relation("UserAuditLogs")
-  reviewedPayments    Payment[]            @relation("AdminPaymentReviews")
-  processedPayouts    Payout[]             @relation("AdminPayoutReviews")
+  marketerProfile  MarketerProfile?
+  affiliateApp     AffiliateApplication?
+  orders           Order[]               @relation("CustomerOrders")
+  enrollments      Enrollment[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]            @relation("UserAuditLogs")
+  reviewedPayments    Payment[]             @relation("AdminPaymentReviews")
+  processedPayouts    Payout[]              @relation("AdminPayoutReviews")
+  passwordResetTokens PasswordResetToken[]
 
   @@index([email])
   @@index([phone])
@@ -109,33 +120,33 @@ model User {
 }
 
 model MarketerProfile {
-  id                 String          @id @default(cuid())
-  userId             String          @unique
-  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  referralCode       String          @unique
-  status             AffiliateStatus @default(PENDING)
-  occupation         String?
-  experience         String?
-  channels           String?
-  whyJoin            String?
-  totalClicks        Int             @default(0)
-  totalConversions   Int             @default(0)
-  lifetimeEarnings   Decimal         @default(0.00) @db.Decimal(12, 2)
-  currentBalance     Decimal         @default(0.00) @db.Decimal(12, 2)
-  pendingBalance     Decimal         @default(0.00) @db.Decimal(12, 2)
-  paidEarnings       Decimal         @default(0.00) @db.Decimal(12, 2)
-  payoutMethod       PayoutMethod    @default(BKASH)
-  payoutAccountNo    String?
-  approvedAt         DateTime?
-  rejectionReason    String?
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  id               String          @id @default(cuid())
+  userId           String          @unique
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referralCode     String          @unique
+  status           AffiliateStatus @default(PENDING)
+  occupation       String?
+  experience       String?
+  channels         String?
+  whyJoin          String?
+  totalClicks      Int             @default(0)
+  totalConversions Int             @default(0)
+  lifetimeEarnings Decimal         @default(0.00) @db.Decimal(12, 2)
+  currentBalance   Decimal         @default(0.00) @db.Decimal(12, 2)
+  pendingBalance   Decimal         @default(0.00) @db.Decimal(12, 2)
+  paidEarnings     Decimal         @default(0.00) @db.Decimal(12, 2)
+  payoutMethod     PayoutMethod    @default(BKASH)
+  payoutAccountNo  String?
+  approvedAt       DateTime?
+  rejectionReason  String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
-  affiliateLinks     AffiliateLink[]
-  clicks             AffiliateClick[]
-  attributedOrders   Order[]         @relation("AffiliateOrders")
-  commissions        Commission[]
-  payouts            Payout[]
+  affiliateLinks   AffiliateLink[]
+  clicks           AffiliateClick[]
+  attributedOrders Order[]         @relation("AffiliateOrders")
+  commissions      Commission[]
+  payouts          Payout[]
 
   @@index([referralCode])
   @@index([status])
@@ -181,21 +192,25 @@ model AffiliateLink {
 }
 
 model AffiliateClick {
-  id            String         @id @default(cuid())
+  id              String          @id @default(cuid())
   affiliateLinkId String?
-  affiliateLink AffiliateLink? @relation(fields: [affiliateLinkId], references: [id], onDelete: SetNull)
-  marketerId    String
-  marketer      MarketerProfile @relation(fields: [marketerId], references: [id], onDelete: Cascade)
-  courseId      String?
-  course        Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  ipHash        String?
-  userAgent     String?
-  referer       String?
-  landingPage   String?
-  createdAt     DateTime       @default(now())
+  affiliateLink   AffiliateLink?  @relation(fields: [affiliateLinkId], references: [id], onDelete: SetNull)
+  marketerId      String
+  marketer        MarketerProfile @relation(fields: [marketerId], references: [id], onDelete: Cascade)
+  itemType        CatalogItemType @default(COURSE)
+  courseId        String?
+  course          Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  productId       String?
+  product         Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  ipHash          String?
+  userAgent       String?
+  referer         String?
+  landingPage     String?
+  createdAt       DateTime        @default(now())
 
   @@index([marketerId])
   @@index([courseId])
+  @@index([productId])
   @@index([createdAt])
 }
 
@@ -247,6 +262,54 @@ model Course {
   clicks              AffiliateClick[]
   commissions         Commission[]
   commissionRules     CommissionRule[]
+
+  @@index([slug])
+  @@index([status])
+  @@index([categoryId])
+  @@index([isAffiliateEligible])
+}
+
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String
+  nameBn      String
+  slug        String    @unique
+  description String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products    Product[]
+
+  @@index([slug])
+}
+
+model Product {
+  id                  String          @id @default(cuid())
+  title               String
+  titleBn             String
+  slug                String          @unique
+  sku                 String?
+  summaryBn           String
+  descriptionBn       String          @db.Text
+  thumbnail           String
+  price               Decimal         @db.Decimal(10, 2)
+  originalPrice       Decimal         @db.Decimal(10, 2)
+  commissionRate      Decimal         @default(20.00) @db.Decimal(5, 2)
+  isAffiliateEligible Boolean         @default(true)
+  status              CourseStatus    @default(DRAFT)
+  productType         ProductType     @default(PHYSICAL)
+  stockCount          Int             @default(0)
+  brand               String?
+  featured            Boolean         @default(false)
+  categoryId          String
+  category            ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  orderItems          OrderItem[]
+  clicks              AffiliateClick[]
+  commissions         Commission[]
 
   @@index([slug])
   @@index([status])
@@ -311,19 +374,23 @@ model Order {
 }
 
 model OrderItem {
-  id               String      @id @default(cuid())
+  id               String          @id @default(cuid())
   orderId          String
-  order            Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  courseId         String
-  course           Course      @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  price            Decimal     @db.Decimal(10, 2)
-  commissionRate   Decimal     @db.Decimal(5, 2)
-  commissionAmount Decimal     @db.Decimal(10, 2)
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemType         CatalogItemType @default(COURSE)
+  courseId         String?
+  course           Course?         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  productId        String?
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  price            Decimal         @db.Decimal(10, 2)
+  commissionRate   Decimal         @db.Decimal(5, 2)
+  commissionAmount Decimal         @db.Decimal(10, 2)
 
   commission       Commission?
 
   @@index([orderId])
   @@index([courseId])
+  @@index([productId])
 }
 
 model Payment {
@@ -387,8 +454,10 @@ model Commission {
   orderItem      OrderItem        @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   marketerId     String
   marketer       MarketerProfile  @relation(fields: [marketerId], references: [id], onDelete: Restrict)
-  courseId       String
-  course         Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  courseId       String?
+  course         Course?          @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  productId      String?
+  product        Product?         @relation(fields: [productId], references: [id], onDelete: Restrict)
   amount         Decimal          @db.Decimal(10, 2)
   rate           Decimal          @db.Decimal(5, 2)
   status         CommissionStatus @default(APPROVED)
@@ -403,6 +472,7 @@ model Commission {
   @@index([marketerId])
   @@index([orderId])
   @@index([courseId])
+  @@index([productId])
   @@index([status])
 }
 
@@ -539,4 +609,18 @@ model AffiliateResource {
   mediaType     String   @default("image")
   downloadCount Int      @default(0)
   createdAt     DateTime @default(now())
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
 }

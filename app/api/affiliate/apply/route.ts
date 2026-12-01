@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/session";
 import { AffiliateApplySchema } from "@/lib/validations";
 import { DataService } from "@/lib/services/data-service";
+import { sendAffiliatePendingEmail } from "@/lib/auth/affiliate-status-mail";
 
 export async function POST(req: Request) {
   try {
@@ -25,6 +26,11 @@ export async function POST(req: Request) {
       channels: parsed.data.channels,
       marketingExperience: parsed.data.marketingExperience,
       whyJoin: parsed.data.whyJoin,
+    });
+
+    await sendAffiliatePendingEmail({
+      to: application.email,
+      userName: application.fullName,
     });
 
     return NextResponse.json({

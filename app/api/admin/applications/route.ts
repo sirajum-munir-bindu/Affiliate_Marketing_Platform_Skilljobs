@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
+import {
+  sendAffiliateApprovedEmail,
+  sendAffiliateRejectedEmail,
+} from "@/lib/auth/affiliate-status-mail";
+
+function resolveLoginUrl(req: Request): string {
+  try {
+    const u = new URL(req.url);
+    if (u.origin && u.origin !== "null") return `${u.origin}/login`;
+  } catch {}
+  return `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/login`;
+}
 
 export async function POST(req: Request) {
   try {
@@ -14,9 +26,15 @@ export async function POST(req: Request) {
 
     if (action === "APPROVE") {
       const profile = await DataService.approveAffiliateApplication(applicationId, session.email);
+      await sendAffiliateApprovedEmail({
+        to: profile.userEmail,
+        userName: profile.userName,
+        referralCode: profile.referralCode,
+        loginUrl: resolveLoginUrl(req),
+      });
       return NextResponse.json({
         success: true,
-        message: "আবেদন সফলভাবে অনুমোদন করা হয়েছে এবং রেফারেল কোড সক্রিয় করা হয়েছে!",
+        message: "আবেদন সফলভাবে অনুমোদন করা হয়েছে, রেফারেল কোড সক্রিয় এবং কনফার্মেশন ইমেইল পাঠানো হয়েছে!",
         profile,
       });
     }
@@ -26,9 +44,14 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: "বাতিলের কারণ উল্লেখ করুন" }, { status: 400 });
       }
       const app = await DataService.rejectAffiliateApplication(applicationId, reason.trim(), session.email);
+      await sendAffiliateRejectedEmail({
+        to: app.email,
+        userName: app.fullName,
+        reason: app.rejectionReason,
+      });
       return NextResponse.json({
         success: true,
-        message: "আবেদনটি বাতিল করা হয়েছে।",
+        message: "আবেদনটি বাতিল করা হয়েছে এবং আবেদনকারীকে ইমেইলে জানানো হয়েছে।",
         application: app,
       });
     }
@@ -40,6 +63,13 @@ export async function POST(req: Request) {
         { targetStatus: normalizedTarget, reason },
         session.email
       );
+      if (normalizedTarget === "REJECTED") {
+        await sendAffiliateRejectedEmail({
+          to: app.email,
+          userName: app.fullName,
+          reason: app.rejectionReason,
+        });
+      }
       return NextResponse.json({
         success: true,
         message:
@@ -61,6 +91,15 @@ export async function POST(req: Request) {
       },
       session.email
     );
+
+    if (approveNow && result.profile) {
+      await sendAffiliateApprovedEmail({
+        to: result.profile.userEmail,
+        userName: result.profile.userName,
+        referralCode: result.profile.referralCode,
+        loginUrl: resolveLoginUrl(req),
+      });
+    }
 
     return NextResponse.json({
       success: true,

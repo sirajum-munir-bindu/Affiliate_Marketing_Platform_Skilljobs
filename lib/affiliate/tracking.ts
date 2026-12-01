@@ -61,6 +61,8 @@ export interface TrackClickParams {
   referralCode: string;
   courseId?: string;
   courseSlug?: string;
+  productId?: string;
+  productSlug?: string;
   ip?: string;
   userAgent?: string;
   referer?: string;
@@ -92,8 +94,15 @@ export async function processAffiliateClick(params: TrackClickParams) {
     ? mockDb.courses.find((c) => c.slug === params.courseSlug)
     : undefined;
 
+  const product = params.productId
+    ? mockDb.products?.find((p) => p.id === params.productId)
+    : params.productSlug
+    ? mockDb.products?.find((p) => p.slug === params.productSlug)
+    : undefined;
+
   const landingPage =
-    params.landingPage || (course ? `/courses/${course.slug}` : "/courses");
+    params.landingPage ||
+    (product ? `/products/${product.slug}` : course ? `/courses/${course.slug}` : "/courses");
   const ipHash = params.ip ? hashIp(params.ip) : undefined;
   const dedupeWindowMs = params.dedupeWindowMs ?? 2000;
 
@@ -120,8 +129,11 @@ export async function processAffiliateClick(params: TrackClickParams) {
   const click: MockAffiliateClick = {
     id: `clk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     marketerId: marketer.id,
+    itemType: product ? "PRODUCT" : "COURSE",
     courseId: course?.id,
     courseTitleBn: course?.titleBn,
+    productId: product?.id,
+    productTitleBn: product?.titleBn,
     landingPage,
     ipHash,
     userAgent: params.userAgent ? params.userAgent.slice(0, 255) : undefined,

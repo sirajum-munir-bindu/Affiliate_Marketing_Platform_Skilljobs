@@ -10,6 +10,16 @@ export interface MockUser {
   createdAt: string;
 }
 
+export type IdentityDocumentType = "BIRTH_CERTIFICATE" | "NATIONAL_ID" | "PASSPORT";
+
+export interface MockIdentityEvidence {
+  type: IdentityDocumentType;
+  number: string;
+  info?: string;
+  frontImage: string;
+  backImage?: string;
+}
+
 export interface MockMarketerProfile {
   id: string;
   userId: string;
@@ -19,6 +29,7 @@ export interface MockMarketerProfile {
   experience: string;
   channels: string;
   whyJoin: string;
+  identityEvidence?: MockIdentityEvidence;
   totalClicks: number;
   totalConversions: number;
   lifetimeEarnings: number;
@@ -46,6 +57,38 @@ export interface MockCourseCategory {
   name: string;
   nameBn: string;
   slug: string;
+  createdAt: string;
+}
+
+export interface MockProductCategory {
+  id: string;
+  name: string;
+  nameBn: string;
+  slug: string;
+  createdAt: string;
+}
+
+export interface MockProduct {
+  id: string;
+  title: string;
+  titleBn: string;
+  slug: string;
+  sku?: string;
+  summaryBn: string;
+  descriptionBn: string;
+  thumbnail: string;
+  price: number;
+  originalPrice: number;
+  commissionRate: number; // percentage, e.g. 20
+  isAffiliateEligible: boolean;
+  status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "ARCHIVED";
+  categorySlug: string;
+  categoryNameBn: string;
+  productType: "PHYSICAL" | "DIGITAL";
+  stockCount: number;
+  brand?: string;
+  highlights?: string[];
+  featured: boolean;
   createdAt: string;
 }
 
@@ -144,6 +187,8 @@ export interface MockOrder {
   marketerId?: string;
   marketerCode?: string;
   marketerName?: string;
+  itemType?: "COURSE" | "PRODUCT";
+  productId?: string;
   courseId: string;
   courseTitleBn: string;
   price: number;
@@ -190,6 +235,17 @@ export interface MockCommission {
   createdAt: string;
 }
 
+export interface MockPayoutCommissionItem {
+  commissionId: string;
+  orderNumber: string;
+  courseTitleBn: string;
+  amount: number;
+  rate: number;
+  studentTransactionId?: string;
+  paymentMethod?: string;
+  orderDate?: string;
+}
+
 export interface MockPayout {
   id: string;
   payoutNumber: string;
@@ -203,6 +259,7 @@ export interface MockPayout {
   adminNotes?: string;
   requestedAt: string;
   processedAt?: string;
+  commissionItems?: MockPayoutCommissionItem[];
 }
 
 export interface MockAffiliateApplication {
@@ -215,6 +272,7 @@ export interface MockAffiliateApplication {
   channels: string;
   marketingExperience: string;
   whyJoin: string;
+  identityEvidence?: MockIdentityEvidence;
   status: "PENDING" | "APPROVED" | "REJECTED";
   rejectionReason?: string;
   createdAt: string;
@@ -223,8 +281,11 @@ export interface MockAffiliateApplication {
 export interface MockAffiliateClick {
   id: string;
   marketerId: string;
+  itemType?: "COURSE" | "PRODUCT";
   courseId?: string;
   courseTitleBn?: string;
+  productId?: string;
+  productTitleBn?: string;
   landingPage: string;
   ipHash?: string;
   userAgent?: string;
@@ -240,6 +301,16 @@ export interface MockAuditLog {
   entity: string;
   entityId?: string;
   details: string;
+  createdAt: string;
+}
+
+export interface MockPasswordResetToken {
+  id: string;
+  userId: string;
+  email: string;
+  tokenHash: string;
+  expiresAt: string;
+  usedAt?: string;
   createdAt: string;
 }
 
@@ -300,6 +371,37 @@ export const DEFAULT_COURSE_CATEGORIES: MockCourseCategory[] = [
   },
 ];
 
+export const DEFAULT_PRODUCT_CATEGORIES: MockProductCategory[] = [
+  {
+    id: "pcat_1",
+    name: "Tech & Gadgets",
+    nameBn: "টেক ও গ্যাজেট",
+    slug: "tech-gadgets",
+    createdAt: new Date(Date.now() - 86400000 * 20).toISOString(),
+  },
+  {
+    id: "pcat_2",
+    name: "Books & Guides",
+    nameBn: "বই ও গাইড",
+    slug: "books-guides",
+    createdAt: new Date(Date.now() - 86400000 * 19).toISOString(),
+  },
+  {
+    id: "pcat_3",
+    name: "Software & Tools",
+    nameBn: "সফটওয়্যার ও টুলস",
+    slug: "software-tools",
+    createdAt: new Date(Date.now() - 86400000 * 18).toISOString(),
+  },
+  {
+    id: "pcat_4",
+    name: "Digital Templates",
+    nameBn: "ডিজিটাল টেমপ্লেট",
+    slug: "digital-templates",
+    createdAt: new Date(Date.now() - 86400000 * 17).toISOString(),
+  },
+];
+
 // Initial In-Memory State
 class MockDatabase {
   users: MockUser[] = [
@@ -309,20 +411,67 @@ class MockDatabase {
       email: "admin@skilljobs.com",
       phone: "01711000000",
       // Bcrypt hash for "Admin@123456"
-      passwordHash: "$2a$10$hL6w2Wv82XqMh1.J3rF90e6B9bU8aE.kF6N0N.o.tGZ1fC2vU6B1O",
+      passwordHash: "$2a$10$b1Hj6ToRsKIblMESx5g12ebKgmCJHOn1Ety8apIyL536Ry/N7X8Q6",
       role: "ADMIN",
+      status: "ACTIVE",
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: "usr_affiliate_1",
+      name: "তানভীর আহমেদ (Affiliate)",
+      email: "marketer@skilljobs.com",
+      phone: "01722000000",
+      // Bcrypt hash for "Password@123456"
+      passwordHash: "$2a$10$xwEwayf8Jitzqvebi00ryeDk5/RJRP37SwsBe3SJUO2UsTU16IKOe",
+      role: "AFFILIATE",
+      status: "ACTIVE",
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: "usr_student_1",
+      name: "রাকিবুল হাসান",
+      email: "student@skilljobs.com",
+      phone: "01833000000",
+      // Bcrypt hash for "Password@123456"
+      passwordHash: "$2a$10$xwEwayf8Jitzqvebi00ryeDk5/RJRP37SwsBe3SJUO2UsTU16IKOe",
+      role: "STUDENT",
       status: "ACTIVE",
       createdAt: new Date().toISOString(),
     },
   ];
 
-  marketers: MockMarketerProfile[] = [];
+  marketers: MockMarketerProfile[] = [
+    {
+      id: "mkt_1",
+      userId: "usr_affiliate_1",
+      referralCode: "TANVIR50",
+      status: "APPROVED",
+      occupation: "কন্টেন্ট ক্রিয়েটর ও ডিজিটাল মার্কেটার",
+      experience: "৩ বছরের বেশি ফেসবুক ও ইউটিউব অ্যাফিলিয়েট মার্কেটিং",
+      channels: "Facebook Page, YouTube Channel",
+      whyJoin: "মানসম্মত বাংলা কোর্সের প্রচার করে ভালো কমিশন আয় করতে চাই।",
+      payoutMethod: "BKASH",
+      payoutAccountNo: "01722000000",
+      totalClicks: 0,
+      totalConversions: 0,
+      lifetimeEarnings: 0,
+      currentBalance: 0,
+      pendingBalance: 0,
+      paidEarnings: 0,
+      approvedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    },
+  ];
 
   applications: MockAffiliateApplication[] = [];
 
   categories: MockCourseCategory[] = [...DEFAULT_COURSE_CATEGORIES];
 
+  productCategories: MockProductCategory[] = [...DEFAULT_PRODUCT_CATEGORIES];
+
   courses: MockCourse[] = [];
+
+  products: MockProduct[] = [];
 
   orders: MockOrder[] = [];
 
@@ -337,6 +486,8 @@ class MockDatabase {
   clicks: MockAffiliateClick[] = [];
 
   auditLogs: MockAuditLog[] = [];
+
+  passwordResetTokens: MockPasswordResetToken[] = [];
 
   faqs = [
     {
@@ -407,6 +558,34 @@ class MockDatabase {
       { label: "শুক্র", revenue: 0, commission: 0, orders: 0 },
     ],
   };
+
+  reset() {
+    this.users = [
+      {
+        id: "usr_admin_1",
+        name: "Super Admin",
+        email: "admin@skilljobs.com",
+        phone: "01711000000",
+        passwordHash: "$2a$10$b1Hj6ToRsKIblMESx5g12ebKgmCJHOn1Ety8apIyL536Ry/N7X8Q6",
+        role: "ADMIN",
+        status: "ACTIVE",
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    this.marketers = [];
+    this.applications = [];
+    this.courses = [];
+    this.products = [];
+    this.orders = [];
+    this.payments = [];
+    this.enrollments = [];
+    this.commissions = [];
+    this.payouts = [];
+    this.clicks = [];
+    this.auditLogs = [];
+    this.passwordResetTokens = [];
+    this.testimonials = [];
+  }
 }
 
 // Global singleton in dev
@@ -418,4 +597,21 @@ declare global {
 export const mockDb = global.__mockDb || new MockDatabase();
 if (process.env.NODE_ENV !== "production") {
   global.__mockDb = mockDb;
+}
+
+// Heal pre-fix HMR global.__mockDb instances in dev mode without overwriting reset passwords
+const LEGACY_BROKEN_ADMIN_HASH = "$2a$10$hL6w2Wv82XqMh1.J3rF90e6B9bU8aE.kF6N0N.o.tGZ1fC2vU6B1O";
+const VALID_ADMIN_HASH = "$2a$10$b1Hj6ToRsKIblMESx5g12ebKgmCJHOn1Ety8apIyL536Ry/N7X8Q6";
+const cachedAdmin = mockDb.users.find((u) => u.id === "usr_admin_1" || u.email === "admin@skilljobs.com");
+if (cachedAdmin && cachedAdmin.passwordHash === LEGACY_BROKEN_ADMIN_HASH) {
+  cachedAdmin.passwordHash = VALID_ADMIN_HASH;
+}
+if (!Array.isArray(mockDb.passwordResetTokens)) {
+  mockDb.passwordResetTokens = [];
+}
+if (!Array.isArray(mockDb.products)) {
+  mockDb.products = [];
+}
+if (!Array.isArray(mockDb.productCategories)) {
+  mockDb.productCategories = [...DEFAULT_PRODUCT_CATEGORIES];
 }

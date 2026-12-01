@@ -88,6 +88,31 @@ export default async function AffiliateDashboardPage() {
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
+      {/* PENDING APPROVAL NOTICE BANNER */}
+      {marketer?.status === "PENDING" && (
+        <div className="p-6 rounded-3xl bg-amber-50 border-2 border-amber-300 shadow-md space-y-3 animate-in fade-in">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Clock className="w-6 h-6 text-amber-600" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-black text-amber-950">
+                    আপনার অ্যাফিলিয়েট আবেদনটি এডমিন পর্যালোচনায় রয়েছে
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-900 border border-amber-300">
+                    Pending for Admin Approval
+                  </span>
+                </div>
+                <p className="text-xs text-amber-800 leading-relaxed max-w-3xl">
+                  আপনার রেজিস্ট্রেশন সফলভাবে সম্পন্ন হয়েছে। আমাদের এডমিন টিম আপনার দেওয়া আবেদন তথ্য পর্যালোচনা করছে (সাধারণত ২৪ ঘণ্টার মধ্যে অনুমোদন দেওয়া হয়)। এডমিন অনুমোদন দেওয়ার সাথে সাথে আপনার রেফারেল লিংক ও কমিশন সক্রিয় হবে।
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Executive Dark Hero Banner (Matching Admin Dashboard) */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0B1120] via-[#111C35] to-[#0B1120] border border-slate-800 p-6 sm:p-8 shadow-xl text-white">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-red-600/10 blur-3xl pointer-events-none" />

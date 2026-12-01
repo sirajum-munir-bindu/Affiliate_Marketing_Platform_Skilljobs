@@ -338,7 +338,9 @@ export function PayoutSettlementTable({ initialPayouts }: Props) {
                       <td className="py-3.5 px-4 font-black text-[#16A34A]">
                         {formatBDT(p.amount)}
                       </td>
-                      <td className="py-3.5 px-4 font-bold">{p.method}</td>
+                      <td className="py-3.5 px-4 font-bold">
+                        {p.method === "BANK_TRANSFER" ? "DBBL Bank" : p.method}
+                      </td>
                       <td className="py-3.5 px-4 font-mono">{p.destinationNumber}</td>
                       <td className="py-3.5 px-4">
                         {p.status === "REQUESTED" && (
@@ -475,17 +477,17 @@ export function PayoutSettlementTable({ initialPayouts }: Props) {
             className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs"
             onClick={() => !isApproving && setPayoutToApprove(null)}
           />
-          <div className="relative z-10 bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 animate-in zoom-in-95 duration-150">
+          <div className="relative z-10 bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 animate-in zoom-in-95 duration-150">
             <div className="flex items-start gap-3.5">
               <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
                 <h3 className="font-black text-base text-slate-900">
-                  পে-আউট অনুমোদন ও নিষ্পত্তি নিশ্চিত করুন
+                  পে-আউট অনুমোদন ও ক্রস-চেক নিশ্চিত করুন
                 </h3>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  পেমেন্ট পাঠানোর পর ট্রানজেকশন রেফারেন্স দিয়ে পে-আউটটি পরিশোধিত (PAID) হিসেবে চিহ্নিত করুন।
+                  কোর্সের স্টুডেন্ট TrxID ও কমিশন ক্রস-চেক করে পেমেন্ট পাঠিয়ে ট্রানজেকশন রেফারেন্স প্রদান করুন।
                 </p>
               </div>
             </div>
@@ -506,25 +508,63 @@ export function PayoutSettlementTable({ initialPayouts }: Props) {
                 </span>
               </div>
               <div className="flex justify-between pt-1 border-t border-slate-200">
-                <span className="text-slate-500">পরিমাণ:</span>
-                <span className="font-black text-[#16A34A]">{formatBDT(payoutToApprove.amount)}</span>
+                <span className="text-slate-500">উত্তোলনের মোট পরিমাণ:</span>
+                <span className="font-black text-base text-[#16A34A]">{formatBDT(payoutToApprove.amount)}</span>
               </div>
             </div>
 
+            {/* Course TrxID Cross-Check Breakdown */}
+            {payoutToApprove.commissionItems && payoutToApprove.commissionItems.length > 0 && (
+              <div className="space-y-2 p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/70">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    📦 কোর্স সেলস ও স্টুডেন্ট TrxID অডিট ({payoutToApprove.commissionItems.length} টি)
+                  </span>
+                  <span className="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
+                    ক্রস-চেক করুন
+                  </span>
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                  {payoutToApprove.commissionItems.map((item, idx) => (
+                    <div
+                      key={item.commissionId || idx}
+                      className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-xs space-y-1 shadow-2xs"
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="font-bold text-slate-900 line-clamp-1">{item.courseTitleBn}</span>
+                        <span className="font-black text-emerald-600 whitespace-nowrap">
+                          +{formatBDT(item.amount)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                        <span>অর্ডার: <strong className="font-mono text-slate-700">{item.orderNumber}</strong></span>
+                        <span>
+                          স্টুডেন্ট TrxID:{" "}
+                          <strong className="font-mono text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                            {item.studentTransactionId || "N/A"}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1.5 text-xs">
               <label className="font-bold text-slate-700 block">
-                bKash / Bank ট্রানজেকশন রেফারেন্স <span className="text-rose-500">*</span>
+                bKash / Bank পেমেন্ট ট্রানজেকশন রেফারেন্স (Disbursement TrxID) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 value={approveRef}
                 onChange={(e) => setApproveRef(e.target.value)}
-                placeholder="যেমন: BKASH-TRX-7890123"
+                placeholder="যেমন: BKASH-PAY-892104"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 focus:outline-hidden bg-slate-50/50 focus:bg-white font-mono"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
                 disabled={isApproving}
@@ -537,10 +577,10 @@ export function PayoutSettlementTable({ initialPayouts }: Props) {
                 type="button"
                 disabled={isApproving}
                 onClick={handleConfirmApprove}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/20 cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/20 cursor-pointer disabled:opacity-60"
               >
                 {isApproving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>হ্যাঁ, অনুমোদন করুন</span>
+                <span>ক্রস-চেক সম্পন্ন ও অনুমোদন করুন</span>
               </button>
             </div>
           </div>

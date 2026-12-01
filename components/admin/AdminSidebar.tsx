@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Sliders,
   MessageSquareQuote,
+  Package,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -42,6 +43,7 @@ export function AdminSidebar({
       items: [
         { name: "ওভারভিউ ড্যাশবোর্ড", href: "/admin/dashboard", icon: LayoutDashboard },
         { name: "কোর্স ম্যানেজমেন্ট", href: "/admin/courses", icon: BookOpen },
+        { name: "প্রোডাক্ট ম্যানেজমেন্ট", href: "/admin/products", icon: Package },
         { name: "মার্কেটার তালিকা", href: "/admin/marketers", icon: GraduationCap },
         { name: "অর্ডার হিস্ট্রি", href: "/admin/orders", icon: ShoppingBag },
       ],

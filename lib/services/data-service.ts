@@ -1,8 +1,12 @@
 import {
   mockDb,
   DEFAULT_COURSE_CATEGORIES,
+  DEFAULT_PRODUCT_CATEGORIES,
   MockCourse,
   MockCourseCategory,
+  MockProduct,
+  MockProductCategory,
+  MockIdentityEvidence,
   MockMarketerProfile,
   MockOrder,
   MockPayment,
@@ -13,6 +17,7 @@ import {
   MockTestimonial,
 } from "../db/mock-data";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { generateReferralCode } from "../affiliate/tracking";
 
 export interface AdminChartPoint {
@@ -100,6 +105,129 @@ export class DataService {
 
     mockDb.users.push(newUser);
     return newUser;
+  }
+
+  private static hashResetToken(rawToken: string): string {
+    return crypto.createHash("sha256").update(rawToken.trim()).digest("hex");
+  }
+
+  private static ensureResetTokenStore() {
+    if (!Array.isArray(mockDb.passwordResetTokens)) {
+      mockDb.passwordResetTokens = [];
+    }
+    return mockDb.passwordResetTokens;
+  }
+
+  static async createPasswordResetToken(identifier: string) {
+    const user = await this.findUserByEmailOrPhone(identifier);
+    if (!user) {
+      return null;
+    }
+
+    if (user.status === "SUSPENDED") {
+      throw new Error("আপনার একাউন্টটি সাময়িকভাবে স্থগিত করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।");
+    }
+
+    const tokens = this.ensureResetTokenStore();
+    const now = new Date().toISOString();
+
+    // Invalidate previous unused reset tokens for this user
+    for (const token of tokens) {
+      if (token.userId === user.id && !token.usedAt) {
+        token.usedAt = now;
+      }
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = this.hashResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+
+    tokens.unshift({
+      id: `prt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      userId: user.id,
+      email: user.email,
+      tokenHash,
+      expiresAt,
+      createdAt: now,
+    });
+
+    mockDb.auditLogs.unshift({
+      id: `aud_${Date.now()}`,
+      actorEmail: user.email,
+      action: "PASSWORD_RESET_REQUESTED",
+      entity: "User",
+      entityId: user.id,
+      details: `${user.email} এর জন্য পাসওয়ার্ড রিসেট লিংক তৈরি করা হয়েছে।`,
+      createdAt: now,
+    });
+
+    return { user, rawToken, expiresAt };
+  }
+
+  static async verifyPasswordResetToken(rawToken: string) {
+    if (!rawToken?.trim()) {
+      return { valid: false as const, reason: "রিসেট টোকেন পাওয়া যায়নি।" };
+    }
+
+    const tokenHash = this.hashResetToken(rawToken);
+    const tokens = this.ensureResetTokenStore();
+    const record = tokens.find((t) => t.tokenHash === tokenHash);
+
+    if (!record) {
+      return { valid: false as const, reason: "পাসওয়ার্ড রিসেট লিংকটি সঠিক নয় বা অকার্যকর।" };
+    }
+
+    if (record.usedAt) {
+      return { valid: false as const, reason: "এই পাসওয়ার্ড রিসেট লিংকটি ইতিমধ্যে ব্যবহার করা হয়েছে।" };
+    }
+
+    if (Date.now() > new Date(record.expiresAt).getTime()) {
+      return { valid: false as const, reason: "পাসওয়ার্ড রিসেট লিংকটির মেয়াদ শেষ হয়ে গেছে। নতুন লিংক নিন।" };
+    }
+
+    const user = await this.findUserById(record.userId);
+    if (!user) {
+      return { valid: false as const, reason: "সংশ্লিষ্ট ব্যবহারকারী খুঁজে পাওয়া যায়নি।" };
+    }
+
+    return { valid: true as const, user, record };
+  }
+
+  static async resetPasswordWithToken(rawToken: string, newPassword: string) {
+    const check = await this.verifyPasswordResetToken(rawToken);
+    if (!check.valid) {
+      throw new Error(check.reason);
+    }
+
+    const { user, record } = check;
+    if (user.status === "SUSPENDED") {
+      throw new Error("আপনার একাউন্টটি সাময়িকভাবে স্থগিত করা হয়েছে। এডমিনের সাথে যোগাযোগ করুন।");
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    user.passwordHash = await bcrypt.hash(newPassword, salt);
+
+    const now = new Date().toISOString();
+    record.usedAt = now;
+
+    // Ensure no other active reset tokens remain for this user
+    for (const token of this.ensureResetTokenStore()) {
+      if (token.userId === user.id && !token.usedAt) {
+        token.usedAt = now;
+      }
+    }
+
+    mockDb.auditLogs.unshift({
+      id: `aud_${Date.now()}`,
+      actorEmail: user.email,
+      action: "PASSWORD_RESET_COMPLETED",
+      entity: "User",
+      entityId: user.id,
+      details: `${user.email} এর পাসওয়ার্ড সফলভাবে রিসেট করা হয়েছে।`,
+      createdAt: now,
+    });
+
+    return { user };
   }
 
   // --- COURSE CATEGORIES ---
@@ -530,6 +658,299 @@ export class DataService {
     return deletedCourse;
   }
 
+  // --- PRODUCT CATEGORIES ---
+  private static ensureProductCategories(): MockProductCategory[] {
+    if (!Array.isArray(mockDb.productCategories)) {
+      mockDb.productCategories = [...DEFAULT_PRODUCT_CATEGORIES];
+    }
+    return mockDb.productCategories;
+  }
+
+  static async getProductCategories(): Promise<MockProductCategory[]> {
+    return this.ensureProductCategories();
+  }
+
+  static async createProductCategory(
+    data: { name?: string; nameBn: string; slug?: string },
+    adminEmail?: string
+  ): Promise<MockProductCategory> {
+    const categories = this.ensureProductCategories();
+    const nameBn = data.nameBn?.trim();
+    if (!nameBn) {
+      throw new Error("ক্যাটাগরির নাম আবশ্যক।");
+    }
+
+    const rawSlug = data.slug?.trim() || data.name?.trim() || nameBn;
+    let slug = this.sanitizeCategorySlug(rawSlug);
+    if (!slug) slug = `pcat-${Date.now().toString().slice(-5)}`;
+    if (categories.some((c) => c.slug === slug)) {
+      slug = `${slug}-${Date.now().toString().slice(-3)}`;
+    }
+
+    const newCat: MockProductCategory = {
+      id: `pcat_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      name: data.name?.trim() || nameBn,
+      nameBn,
+      slug,
+      createdAt: new Date().toISOString(),
+    };
+    categories.push(newCat);
+
+    if (adminEmail) {
+      mockDb.auditLogs.unshift({
+        id: `aud_${Date.now()}`,
+        actorEmail: adminEmail,
+        action: "PRODUCT_CATEGORY_CREATED",
+        entity: "ProductCategory",
+        entityId: newCat.id,
+        details: `Created product category: ${newCat.nameBn} (${newCat.slug})`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    return newCat;
+  }
+
+  static async updateProductCategory(
+    id: string,
+    data: { name?: string; nameBn?: string },
+    adminEmail?: string
+  ): Promise<MockProductCategory> {
+    const categories = this.ensureProductCategories();
+    const idx = categories.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error("প্রোডাক্ট ক্যাটাগরি খুঁজে পাওয়া যায়নি।");
+
+    const current = categories[idx];
+    const nextNameBn = data.nameBn?.trim() || current.nameBn;
+    const nextName = data.name?.trim() || current.name;
+    categories[idx] = { ...current, nameBn: nextNameBn, name: nextName };
+
+    for (const prod of this.ensureProducts()) {
+      if (prod.categorySlug === current.slug) {
+        prod.categoryNameBn = nextNameBn;
+      }
+    }
+
+    if (adminEmail) {
+      mockDb.auditLogs.unshift({
+        id: `aud_${Date.now()}`,
+        actorEmail: adminEmail,
+        action: "PRODUCT_CATEGORY_UPDATED",
+        entity: "ProductCategory",
+        entityId: id,
+        details: `Updated product category: ${nextNameBn}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    return categories[idx];
+  }
+
+  static async deleteProductCategory(id: string, adminEmail?: string) {
+    const categories = this.ensureProductCategories();
+    const idx = categories.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error("প্রোডাক্ট ক্যাটাগরি খুঁজে পাওয়া যায়নি।");
+
+    const target = categories[idx];
+    const inUse = this.ensureProducts().some((p) => p.categorySlug === target.slug);
+    if (inUse) {
+      throw new Error("এই ক্যাটাগরির অধীনে প্রোডাক্ট রয়েছে, তাই ডিলিট করা যাবে না।");
+    }
+
+    const [removed] = categories.splice(idx, 1);
+    if (adminEmail) {
+      mockDb.auditLogs.unshift({
+        id: `aud_${Date.now()}`,
+        actorEmail: adminEmail,
+        action: "PRODUCT_CATEGORY_DELETED",
+        entity: "ProductCategory",
+        entityId: id,
+        details: `Deleted product category: ${removed.nameBn}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    return removed;
+  }
+
+  // --- PRODUCTS ---
+  private static ensureProducts(): MockProduct[] {
+    if (!Array.isArray(mockDb.products)) {
+      mockDb.products = [];
+    }
+    return mockDb.products;
+  }
+
+  static async getProducts(onlyPublished = true): Promise<MockProduct[]> {
+    const products = this.ensureProducts();
+    if (onlyPublished) {
+      return products.filter((p) => p.status === "PUBLISHED");
+    }
+    return products;
+  }
+
+  static async getProductBySlug(slug: string): Promise<MockProduct | null> {
+    return this.ensureProducts().find((p) => p.slug === slug) || null;
+  }
+
+  static async getProductById(id: string): Promise<MockProduct | null> {
+    return this.ensureProducts().find((p) => p.id === id) || null;
+  }
+
+  static async createProduct(data: Partial<MockProduct>, adminEmail?: string): Promise<MockProduct> {
+    const products = this.ensureProducts();
+    const slugBase =
+      data.slug?.trim() ||
+      (data.title || data.titleBn || "product")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") ||
+      `product-${Date.now()}`;
+
+    const slugExists = products.some((p) => p.slug === slugBase);
+    const finalSlug = slugExists ? `${slugBase}-${Date.now().toString().slice(-4)}` : slugBase;
+
+    const categories = await this.getProductCategories();
+    const requestedSlug = data.categorySlug?.trim() || categories[0]?.slug || "tech-gadgets";
+    const matchedCat = categories.find((cat) => cat.slug === requestedSlug);
+    const categoryNameBn = data.categoryNameBn?.trim() || matchedCat?.nameBn || "টেক ও গ্যাজেট";
+
+    if (!matchedCat && requestedSlug) {
+      categories.push({
+        id: `pcat_${Date.now()}`,
+        name: requestedSlug.replace(/-/g, " "),
+        nameBn: categoryNameBn,
+        slug: requestedSlug,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    const price = Math.max(0, Number(data.price) || 0);
+    const originalPrice = Math.max(price, Number(data.originalPrice) || price);
+
+    const newProduct: MockProduct = {
+      id: `prd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: data.title?.trim() || data.titleBn?.trim() || "New Product",
+      titleBn: data.titleBn?.trim() || data.title?.trim() || "নতুন প্রোডাক্ট",
+      slug: finalSlug,
+      sku: data.sku?.trim() || `SKU-${Date.now().toString().slice(-5)}`,
+      summaryBn: data.summaryBn?.trim() || "আকর্ষণীয় মানসম্মত প্রোডাক্ট ও দ্রুত ডেলিভারি সুবিধা।",
+      descriptionBn:
+        data.descriptionBn?.trim() ||
+        "এই প্রোডাক্টটি প্রিমিয়াম মানের এবং অ্যাফিলিয়েট পার্টনারদের প্রচারের জন্য উচ্চ কনভার্সন উপযোগী।",
+      thumbnail:
+        data.thumbnail?.trim() ||
+        "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80",
+      price,
+      originalPrice,
+      commissionRate: Math.max(0, Math.min(100, Number(data.commissionRate) ?? 20)),
+      isAffiliateEligible: data.isAffiliateEligible ?? true,
+      status: data.status || "PUBLISHED",
+      categorySlug: requestedSlug,
+      categoryNameBn,
+      productType: data.productType === "DIGITAL" ? "DIGITAL" : "PHYSICAL",
+      stockCount:
+        data.productType === "DIGITAL"
+          ? Number(data.stockCount ?? 999)
+          : Math.max(0, Number(data.stockCount ?? 50)),
+      brand: data.brand?.trim() || "Skilljobs Store",
+      highlights: Array.isArray(data.highlights)
+        ? data.highlights.map((h) => h.trim()).filter(Boolean)
+        : undefined,
+      featured: data.featured ?? false,
+      createdAt: new Date().toISOString(),
+    };
+
+    products.unshift(newProduct);
+
+    if (adminEmail) {
+      mockDb.auditLogs.unshift({
+        id: `aud_${Date.now()}`,
+        actorEmail: adminEmail,
+        action: "PRODUCT_CREATED",
+        entity: "Product",
+        entityId: newProduct.id,
+        details: `Created product: ${newProduct.titleBn} (৳${newProduct.price})`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    return newProduct;
+  }
+
+  static async updateProduct(
+    id: string,
+    data: Partial<MockProduct>,
+    adminEmail?: string
+  ): Promise<MockProduct> {
+    const products = this.ensureProducts();
+    const index = products.findIndex((p) => p.id === id);
+    if (index === -1) throw new Error("প্রোডাক্টটি খুঁজে পাওয়া যায়নি।");
+
+    const current = products[index];
+    const categories = await this.getProductCategories();
+    const nextCategorySlug = data.categorySlug ?? current.categorySlug;
+    const matchedCat = categories.find((cat) => cat.slug === nextCategorySlug);
+    const nextCategoryNameBn = data.categoryNameBn || matchedCat?.nameBn || current.categoryNameBn;
+
+    const updated: MockProduct = {
+      ...current,
+      ...data,
+      categorySlug: nextCategorySlug,
+      categoryNameBn: nextCategoryNameBn,
+      price: data.price !== undefined ? Math.max(0, Number(data.price)) : current.price,
+      originalPrice:
+        data.originalPrice !== undefined
+          ? Math.max(0, Number(data.originalPrice))
+          : current.originalPrice,
+      commissionRate:
+        data.commissionRate !== undefined
+          ? Math.max(0, Math.min(100, Number(data.commissionRate)))
+          : current.commissionRate,
+      stockCount:
+        data.stockCount !== undefined ? Math.max(0, Number(data.stockCount)) : current.stockCount,
+      highlights:
+        data.highlights !== undefined
+          ? data.highlights.map((h) => h.trim()).filter(Boolean)
+          : current.highlights,
+    };
+
+    products[index] = updated;
+
+    if (adminEmail) {
+      mockDb.auditLogs.unshift({
+        id: `aud_${Date.now()}`,
+        actorEmail: adminEmail,
+        action: "PRODUCT_UPDATED",
+        entity: "Product",
+        entityId: id,
+        details: `Updated product: ${updated.titleBn}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    return updated;
+  }
+
+  static async deleteProduct(id: string, adminEmail?: string) {
+    const products = this.ensureProducts();
+    const index = products.findIndex((p) => p.id === id);
+    if (index === -1) throw new Error("প্রোডাক্টটি খুঁজে পাওয়া যায়নি।");
+
+    const [deleted] = products.splice(index, 1);
+
+    if (adminEmail) {
+      mockDb.auditLogs.unshift({
+        id: `aud_${Date.now()}`,
+        actorEmail: adminEmail,
+        action: "PRODUCT_DELETED",
+        entity: "Product",
+        entityId: id,
+        details: `Deleted product: ${deleted.titleBn}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    return deleted;
+  }
+
   // --- AFFILIATES & APPLICATIONS ---
   static async getMarketerByUserId(userId: string) {
     return mockDb.marketers.find((m) => m.userId === userId) || null;
@@ -569,6 +990,7 @@ export class DataService {
       experience?: string;
       channels?: string;
       whyJoin?: string;
+      identityEvidence?: MockIdentityEvidence;
       payoutMethod?: MockMarketerProfile["payoutMethod"];
       payoutAccountNo?: string;
       currentBalance?: number;
@@ -646,6 +1068,7 @@ export class DataService {
       experience: data.experience?.trim() || "",
       channels: data.channels?.trim() || "",
       whyJoin: data.whyJoin?.trim() || "",
+      identityEvidence: data.identityEvidence,
       totalClicks: 0,
       totalConversions: 0,
       lifetimeEarnings: initialBalance,
@@ -659,6 +1082,28 @@ export class DataService {
     };
 
     mockDb.marketers.unshift(newProfile);
+
+    // If new affiliate is registered as PENDING, create application record for Admin Dashboard review
+    if (status === "PENDING") {
+      const existingAppIdx = mockDb.applications.findIndex((a) => a.userId === user!.id);
+      if (existingAppIdx !== -1) {
+        mockDb.applications.splice(existingAppIdx, 1);
+      }
+      mockDb.applications.unshift({
+        id: `app_${Date.now()}`,
+        userId: user!.id,
+        fullName: name,
+        phone,
+        email,
+        occupation: data.occupation?.trim() || "ডিজিটাল মার্কেটার",
+        channels: data.channels?.trim() || "ফেসবুক, ইউটিউব ও সোশ্যাল মিডিয়া",
+        marketingExperience: data.experience?.trim() || "অভিজ্ঞ",
+        whyJoin: data.whyJoin?.trim() || "স্কিলজবস প্ল্যাটফর্মে অ্যাফিলিয়েট পার্টনার হিসেবে কোর্স প্রচার করে আয় করতে আগ্রহী।",
+        identityEvidence: data.identityEvidence,
+        status: "PENDING",
+        createdAt: now,
+      });
+    }
 
     if (adminEmail) {
       mockDb.auditLogs.unshift({
@@ -793,6 +1238,21 @@ export class DataService {
 
     mockDb.marketers[index] = updated;
 
+    // Sync matching affiliate application status if one exists
+    const linkedApp = mockDb.applications.find((a) => a.userId === current.userId);
+    if (linkedApp) {
+      if (nextStatus === "APPROVED") {
+        linkedApp.status = "APPROVED";
+        linkedApp.rejectionReason = undefined;
+      } else if (nextStatus === "REJECTED") {
+        linkedApp.status = "REJECTED";
+        linkedApp.rejectionReason = updated.rejectionReason || "এডমিন কর্তৃক বাতিল করা হয়েছে।";
+      } else if (nextStatus === "PENDING") {
+        linkedApp.status = "PENDING";
+        linkedApp.rejectionReason = undefined;
+      }
+    }
+
     if (adminEmail) {
       mockDb.auditLogs.unshift({
         id: `aud_${Date.now()}`,
@@ -877,6 +1337,14 @@ export class DataService {
     return app;
   }
 
+  static async getAffiliateApplicationByUserId(userId: string) {
+    return mockDb.applications.find((a) => a.userId === userId) || null;
+  }
+
+  static async getAffiliateApplicationById(applicationId: string) {
+    return mockDb.applications.find((a) => a.id === applicationId) || null;
+  }
+
   static async approveAffiliateApplication(applicationId: string, reviewerEmail: string) {
     const app = mockDb.applications.find((a) => a.id === applicationId);
     if (!app) throw new Error("Application not found");
@@ -905,6 +1373,7 @@ export class DataService {
         experience: app.marketingExperience,
         channels: app.channels,
         whyJoin: app.whyJoin,
+        identityEvidence: app.identityEvidence,
         totalClicks: 0,
         totalConversions: 0,
         lifetimeEarnings: 0,
@@ -922,6 +1391,9 @@ export class DataService {
       profile.occupation = app.occupation;
       profile.experience = app.marketingExperience;
       profile.channels = app.channels;
+      if (app.identityEvidence) {
+        profile.identityEvidence = app.identityEvidence;
+      }
       profile.approvedAt = new Date().toISOString();
     }
 
@@ -935,7 +1407,11 @@ export class DataService {
       createdAt: new Date().toISOString(),
     });
 
-    return profile;
+    return {
+      ...profile,
+      userName: user?.name || app.fullName,
+      userEmail: user?.email || app.email,
+    };
   }
 
   static async rejectAffiliateApplication(applicationId: string, reason: string, reviewerEmail: string) {
@@ -946,6 +1422,12 @@ export class DataService {
     }
     app.status = "REJECTED";
     app.rejectionReason = reason;
+
+    const linkedProfile = mockDb.marketers.find((m) => m.userId === app.userId);
+    if (linkedProfile) {
+      linkedProfile.status = "REJECTED";
+      linkedProfile.rejectionReason = reason;
+    }
 
     mockDb.auditLogs.unshift({
       id: `aud_${Date.now()}`,
@@ -1046,6 +1528,11 @@ export class DataService {
     }
 
     app.status = "PENDING";
+    const linkedProfile = mockDb.marketers.find((m) => m.userId === app.userId);
+    if (linkedProfile) {
+      linkedProfile.status = "PENDING";
+      linkedProfile.rejectionReason = undefined;
+    }
     mockDb.auditLogs.unshift({
       id: `aud_${Date.now()}`,
       actorEmail: reviewerEmail,
@@ -1131,19 +1618,40 @@ export class DataService {
     return order;
   }
 
-  static async createOrder(data: { customerId: string; courseId: string; refCode?: string | null }) {
-    const course = await this.getCourseById(data.courseId);
-    if (!course) throw new Error("কোর্সটি পাওয়া যায়নি");
+  static async createOrder(data: {
+    customerId: string;
+    courseId?: string;
+    productId?: string;
+    refCode?: string | null;
+  }) {
+    const isProductOrder = Boolean(data.productId && !data.courseId);
+    const course = data.courseId ? await this.getCourseById(data.courseId) : null;
+    const product = isProductOrder && data.productId ? await this.getProductById(data.productId) : null;
+
+    if (!course && !product) {
+      throw new Error(isProductOrder ? "প্রোডাক্টটি পাওয়া যায়নি" : "কোর্সটি পাওয়া যায়নি");
+    }
 
     const customer = await this.findUserById(data.customerId);
     if (!customer) throw new Error("ইউজার সনাক্ত করা যায়নি");
 
-    // Check if customer already has active enrollment
-    const hasEnrollment = mockDb.enrollments.some(
-      (e) => e.customerId === customer.id && e.courseId === course.id
-    );
-    if (hasEnrollment) {
-      throw new Error("আপনি ইতিমধ্যে এই কোর্সে ভর্তি আছেন।");
+    if (course) {
+      // Check if customer already has active enrollment for course
+      const hasEnrollment = mockDb.enrollments.some(
+        (e) => e.customerId === customer.id && e.courseId === course.id
+      );
+      if (hasEnrollment) {
+        throw new Error("আপনি ইতিমধ্যে এই কোর্সে ভর্তি আছেন।");
+      }
+    }
+
+    if (product) {
+      if (product.status !== "PUBLISHED") {
+        throw new Error("এই প্রোডাক্টটি বর্তমানে অর্ডারের জন্য উন্মুক্ত নয়।");
+      }
+      if (product.productType === "PHYSICAL" && product.stockCount <= 0) {
+        throw new Error("দুঃখিত, এই প্রোডাক্টটি বর্তমানে স্টক আউট।");
+      }
     }
 
     // Resolve affiliate attribution
@@ -1160,13 +1668,14 @@ export class DataService {
       }
     }
 
-    const price = course.price;
-    const commissionRate = marketer && course.isAffiliateEligible ? course.commissionRate : 0;
+    const item = (product || course)!;
+    const price = item.price;
+    const commissionRate = marketer && item.isAffiliateEligible ? item.commissionRate : 0;
     const commissionAmount = (price * commissionRate) / 100;
 
-    const orderNumber = `SKILL-${Date.now().toString().slice(-6)}`;
+    const orderNumber = `SKILL-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
     const newOrder: MockOrder = {
-      id: `ord_${Date.now()}`,
+      id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       orderNumber,
       customerId: customer.id,
       customerName: customer.name,
@@ -1175,8 +1684,10 @@ export class DataService {
       marketerId: marketer?.id,
       marketerCode: marketer?.referralCode,
       marketerName: marketer ? (mockDb.users.find((u) => u.id === marketer.userId)?.name) : undefined,
-      courseId: course.id,
-      courseTitleBn: course.titleBn,
+      itemType: product ? "PRODUCT" : "COURSE",
+      productId: product?.id,
+      courseId: item.id,
+      courseTitleBn: item.titleBn,
       price,
       commissionRate,
       commissionAmount,
@@ -1216,7 +1727,7 @@ export class DataService {
     }
 
     const newPayment: MockPayment = {
-      id: `pay_${Date.now()}`,
+      id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       orderId: order.id,
       orderNumber: order.orderNumber,
       customerName: order.customerName,
@@ -1263,16 +1774,24 @@ export class DataService {
     // 2. Mark order as PAID
     order.status = "PAID";
 
-    // 3. Create active enrollment
-    const existingEnrollment = mockDb.enrollments.find(
-      (e) => e.customerId === order.customerId && e.courseId === order.courseId
-    );
-    if (!existingEnrollment) {
-      mockDb.enrollments.push({
-        customerId: order.customerId,
-        courseId: order.courseId,
-        enrolledAt: new Date().toISOString(),
-      });
+    // 3. Create active enrollment for course orders OR update stock for physical product orders
+    if (order.itemType === "PRODUCT") {
+      const targetProductId = order.productId || order.courseId;
+      const product = this.ensureProducts().find((p) => p.id === targetProductId);
+      if (product && product.productType === "PHYSICAL" && product.stockCount > 0) {
+        product.stockCount = Math.max(0, product.stockCount - 1);
+      }
+    } else {
+      const existingEnrollment = mockDb.enrollments.find(
+        (e) => e.customerId === order.customerId && e.courseId === order.courseId
+      );
+      if (!existingEnrollment) {
+        mockDb.enrollments.push({
+          customerId: order.customerId,
+          courseId: order.courseId,
+          enrolledAt: new Date().toISOString(),
+        });
+      }
     }
 
     // 4. Create commission if affiliate attributed
@@ -1281,7 +1800,7 @@ export class DataService {
       if (marketer) {
         // Record Commission
         mockDb.commissions.unshift({
-          id: `com_${Date.now()}`,
+          id: `com_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           orderId: order.id,
           orderNumber: order.orderNumber,
           marketerId: marketer.id,
@@ -1435,8 +1954,16 @@ export class DataService {
       order.status = "PAYMENT_REVIEW";
     }
 
-    // 3. Revoke enrollment if student has no other PAID order for this course
-    this.revokeEnrollmentIfNoOtherPaidOrder(order);
+    // 3. Revoke enrollment for courses OR restore stock for physical products
+    if (order.itemType === "PRODUCT") {
+      const targetProductId = order.productId || order.courseId;
+      const product = this.ensureProducts().find((p) => p.id === targetProductId);
+      if (product && product.productType === "PHYSICAL") {
+        product.stockCount += 1;
+      }
+    } else {
+      this.revokeEnrollmentIfNoOtherPaidOrder(order);
+    }
 
     // 4. Write Audit Log
     mockDb.auditLogs.unshift({
@@ -1654,31 +2181,57 @@ export class DataService {
     const marketer = mockDb.marketers.find((m) => m.id === data.marketerId);
     if (!marketer) throw new Error("মার্কেটার প্রোফাইল পাওয়া যায়নি");
 
-    if (data.amount < 500) {
-      throw new Error("ন্যূনতম উত্তোলনের পরিমাণ ৫০০ টাকা।");
+    if (marketer.currentBalance < 500) {
+      throw new Error(`ন্যূনতম উত্তোলনের পরিমাণ ৫০০ টাকা। আপনার বর্তমান ব্যালেন্স ৳${marketer.currentBalance}।`);
     }
 
-    if (data.amount > marketer.currentBalance) {
-      throw new Error(`আপনার বর্তমান ব্যালেন্স ৳${marketer.currentBalance}। আপনি এর চেয়ে বেশি উত্তোলন করতে পারবেন না।`);
+    // Must withdraw full balance for precise course transaction ID tracking and cross-checking
+    if (data.amount !== marketer.currentBalance) {
+      throw new Error(`আপনাকে আপনার সম্পূর্ণ ব্যালেন্স (৳${marketer.currentBalance}) একবারে উত্তোলন করতে হবে, যাতে কোর্স ট্রানজেকশন আইডি ও অডিট নির্ভুল থাকে।`);
     }
 
-    // Reserve balance
-    marketer.currentBalance -= data.amount;
-    marketer.pendingBalance += data.amount;
+    const withdrawAmount = marketer.currentBalance;
 
-    const payoutNumber = `PO-${Date.now().toString().slice(-6)}`;
+    // Find all approved commissions for this marketer to associate with this payout
+    const approvedCommissions = mockDb.commissions.filter(
+      (c) => c.marketerId === marketer.id && c.status === "APPROVED"
+    );
+
+    // Build cross-checking items with student payment transaction IDs
+    const commissionItems = approvedCommissions.map((c) => {
+      const payment = mockDb.payments.find(
+        (p) => p.orderId === c.orderId || p.orderNumber === c.orderNumber
+      );
+      return {
+        commissionId: c.id,
+        orderNumber: c.orderNumber,
+        courseTitleBn: c.courseTitleBn,
+        amount: c.amount,
+        rate: c.rate,
+        studentTransactionId: payment?.transactionId || undefined,
+        paymentMethod: payment?.paymentMethod || undefined,
+        orderDate: c.createdAt,
+      };
+    });
+
+    // Reserve full balance
+    marketer.currentBalance = 0;
+    marketer.pendingBalance += withdrawAmount;
+
+    const payoutNumber = `PO-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
     const user = mockDb.users.find((u) => u.id === marketer.userId);
 
     const newPayout: MockPayout = {
-      id: `po_${Date.now()}`,
+      id: `po_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       payoutNumber,
       marketerId: marketer.id,
       marketerName: user?.name || "Marketer",
-      amount: data.amount,
+      amount: withdrawAmount,
       method: data.method,
       destinationNumber: data.destinationNumber,
       status: "REQUESTED",
       requestedAt: new Date().toISOString(),
+      commissionItems,
     };
 
     mockDb.payouts.unshift(newPayout);
@@ -1709,6 +2262,16 @@ export class DataService {
     payout.transactionReference = reference.trim();
     payout.adminNotes = undefined;
     payout.processedAt = new Date().toISOString();
+
+    // Mark all associated commissions as PAID
+    if (payout.commissionItems && payout.commissionItems.length > 0) {
+      const commIds = payout.commissionItems.map((ci) => ci.commissionId);
+      mockDb.commissions.forEach((c) => {
+        if (commIds.includes(c.id)) {
+          c.status = "PAID";
+        }
+      });
+    }
 
     mockDb.auditLogs.unshift({
       id: `aud_${Date.now()}`,
@@ -2292,13 +2855,16 @@ export class DataService {
 
   static async getStudentDashboardData(userId: string) {
     const enrollments = mockDb.enrollments.filter((e) => e.customerId === userId);
-    const enrolledCourses = enrollments.map((e) => {
-      const course = mockDb.courses.find((c) => c.id === e.courseId);
-      return {
-        ...course,
-        enrolledAt: e.enrolledAt,
-      };
-    }).filter(Boolean);
+    const enrolledCourses = enrollments
+      .map((e) => {
+        const course = mockDb.courses.find((c) => c.id === e.courseId);
+        if (!course) return null;
+        return {
+          ...course,
+          enrolledAt: e.enrolledAt,
+        };
+      })
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
     const orders = mockDb.orders.filter((o) => o.customerId === userId);
     const orderIds = orders.map((o) => o.id);

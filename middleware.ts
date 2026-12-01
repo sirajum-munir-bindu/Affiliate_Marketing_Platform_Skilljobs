@@ -54,7 +54,15 @@ export async function middleware(req: NextRequest) {
 
   // Set 30-day affiliate attribution cookie if ref param exists
   const refCode = req.nextUrl.searchParams.get("ref");
-  const response = NextResponse.next();
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-pathname", pathname);
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
+
   if (refCode) {
     response.cookies.set("skilljobs_ref_attribution", refCode.trim().toUpperCase(), {
       maxAge: 30 * 24 * 60 * 60,
@@ -68,5 +76,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/affiliate/:path*", "/student/:path*", "/courses/:path*"],
+  matcher: ["/admin/:path*", "/affiliate/:path*", "/student/:path*", "/courses/:path*", "/products/:path*"],
 };

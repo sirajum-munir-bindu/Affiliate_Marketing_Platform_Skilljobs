@@ -6,10 +6,21 @@ import { DataService } from "@/lib/services/data-service";
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["AFFILIATE"]);
+
     const marketer = await DataService.getMarketerByUserId(session.userId);
 
     if (!marketer || marketer.status !== "APPROVED") {
       return NextResponse.json({ success: false, message: "অননুমোদিত অ্যাফিলিয়েট অ্যাকাউন্ট" }, { status: 403 });
+    }
+
+    if (marketer.currentBalance < 500) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `উত্তোলনের জন্য ব্যালেন্সে ন্যূনতম ৫০০ টাকা থাকতে হবে। আপনার বর্তমান ব্যালেন্স ৳${marketer.currentBalance}।`,
+        },
+        { status: 400 }
+      );
     }
 
     const body = await req.json();
@@ -18,6 +29,16 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, errors: parsed.error.flatten().fieldErrors },
+        { status: 400 }
+      );
+    }
+
+    if (parsed.data.amount !== marketer.currentBalance) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `আপনাকে আপনার সম্পূর্ণ ব্যালেন্স (৳${marketer.currentBalance}) একবারে উত্তোলন করতে হবে, যাতে কোর্স ট্রানজেকশন আইডি ও অডিট নিখুঁত থাকে।`,
+        },
         { status: 400 }
       );
     }

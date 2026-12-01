@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole, UserStatus, CourseStatus } from "@prisma/client";
+import { PrismaClient, UserRole, UserStatus, AffiliateStatus, PayoutMethod } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -7,6 +7,7 @@ async function main() {
   console.log("Seeding database...");
 
   const adminPasswordHash = await bcrypt.hash("Admin@123456", 10);
+  const demoPasswordHash = await bcrypt.hash("Password@123456", 10);
 
   // 1. Create Super Admin
   const admin = await prisma.user.upsert({
@@ -22,6 +23,53 @@ async function main() {
     },
   });
   console.log("Admin created:", admin.email);
+
+  // 1b. Create Demo Affiliate Marketer
+  const marketerUser = await prisma.user.upsert({
+    where: { email: "marketer@skilljobs.com" },
+    update: {},
+    create: {
+      name: "তানভীর আহমেদ (Affiliate)",
+      email: "marketer@skilljobs.com",
+      phone: "01722000000",
+      passwordHash: demoPasswordHash,
+      role: UserRole.AFFILIATE,
+      status: UserStatus.ACTIVE,
+    },
+  });
+
+  await prisma.marketerProfile.upsert({
+    where: { userId: marketerUser.id },
+    update: {},
+    create: {
+      userId: marketerUser.id,
+      referralCode: "TANVIR50",
+      status: AffiliateStatus.APPROVED,
+      occupation: "কন্টেন্ট ক্রিয়েটর ও ডিজিটাল মার্কেটার",
+      experience: "৩ বছরের বেশি ফেসবুক ও ইউটিউব অ্যাফিলিয়েট মার্কেটিং",
+      channels: "Facebook Page, YouTube Channel",
+      whyJoin: "মানসম্মত বাংলা কোর্সের প্রচার করে ভালো কমিশন আয় করতে চাই।",
+      payoutMethod: PayoutMethod.BKASH,
+      payoutAccountNo: "01722000000",
+      approvedAt: new Date(),
+    },
+  });
+  console.log("Marketer created:", marketerUser.email);
+
+  // 1c. Create Demo Student
+  const studentUser = await prisma.user.upsert({
+    where: { email: "student@skilljobs.com" },
+    update: {},
+    create: {
+      name: "রাকিবুল হাসান",
+      email: "student@skilljobs.com",
+      phone: "01833000000",
+      passwordHash: demoPasswordHash,
+      role: UserRole.STUDENT,
+      status: UserStatus.ACTIVE,
+    },
+  });
+  console.log("Student created:", studentUser.email);
 
   // 2. Create Categories
   const catWeb = await prisma.courseCategory.upsert({

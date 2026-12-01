@@ -18,6 +18,8 @@ export async function POST(req: NextRequest) {
     const landingPage = typeof body.landingPage === "string" ? body.landingPage.trim() : "/";
     const courseId = typeof body.courseId === "string" ? body.courseId.trim() : undefined;
     const courseSlug = typeof body.courseSlug === "string" ? body.courseSlug.trim() : undefined;
+    const productId = typeof body.productId === "string" ? body.productId.trim() : undefined;
+    const productSlug = typeof body.productSlug === "string" ? body.productSlug.trim() : undefined;
 
     if (!referralCode) {
       return NextResponse.json(
@@ -31,6 +33,8 @@ export async function POST(req: NextRequest) {
       referralCode,
       courseId,
       courseSlug,
+      productId,
+      productSlug,
       landingPage: landingPage.startsWith("/") ? landingPage : "/",
       ...ctx,
     });

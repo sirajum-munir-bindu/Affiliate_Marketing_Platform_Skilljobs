@@ -12,10 +12,10 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { courseId } = body;
+    const { courseId, productId } = body;
 
-    if (!courseId) {
-      return NextResponse.json({ success: false, message: "কোর্স আইডি আবশ্যক" }, { status: 400 });
+    if (!courseId && !productId) {
+      return NextResponse.json({ success: false, message: "কোর্স বা প্রোডাক্ট আইডি আবশ্যক" }, { status: 400 });
     }
 
     // Get referral attribution from cookie
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     const order = await DataService.createOrder({
       customerId: session.userId,
       courseId,
+      productId,
       refCode,
     });
 
