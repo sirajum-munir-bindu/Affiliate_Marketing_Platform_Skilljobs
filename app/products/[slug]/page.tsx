@@ -128,6 +128,7 @@ export default async function ProductDetailPage({
                 product={product}
                 commissionAmount={commissionAmount}
                 autoOpenCheckout={searchParams.checkout === "true"}
+                bkashReceiverNumber={process.env.BKASH_RECEIVER_NUMBER || "01847334829"}
               />
             </div>
           </div>

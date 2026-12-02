@@ -273,6 +273,7 @@ export default async function CourseDetailPage({
                 course={course}
                 commissionAmount={commissionAmount}
                 autoOpenCheckout={searchParams.checkout === "true"}
+                bkashReceiverNumber={process.env.BKASH_RECEIVER_NUMBER || "01847334829"}
               />
             </div>
 

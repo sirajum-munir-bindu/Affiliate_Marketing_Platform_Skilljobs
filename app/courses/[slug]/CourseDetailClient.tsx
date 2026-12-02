@@ -10,12 +10,14 @@ interface CourseDetailClientProps {
   course: MockCourse;
   commissionAmount: number;
   autoOpenCheckout?: boolean;
+  bkashReceiverNumber?: string;
 }
 
 export function CourseDetailClient({
   course,
   commissionAmount,
   autoOpenCheckout = false,
+  bkashReceiverNumber,
 }: CourseDetailClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(autoOpenCheckout);
   const [copied, setCopied] = useState(false);
@@ -157,6 +159,7 @@ export function CourseDetailClient({
         course={course}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        bkashReceiverNumber={bkashReceiverNumber}
       />
     </>
   );

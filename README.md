@@ -74,7 +74,7 @@ Copy `.env.example` to `.env`:
 DATABASE_URL="postgresql://postgres:postgrespassword@localhost:5432/skilljobs_db?schema=public"
 JWT_SECRET="skilljobs-production-secret-jwt-key-2026-bangla-affiliate-platform"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
-BKASH_RECEIVER_NUMBER="01712345678"
+BKASH_RECEIVER_NUMBER="01847334829"
 DEFAULT_COMMISSION_PERCENTAGE=20.00
 MINIMUM_PAYOUT_AMOUNT=500.00
 ATTRIBUTION_WINDOW_DAYS=30

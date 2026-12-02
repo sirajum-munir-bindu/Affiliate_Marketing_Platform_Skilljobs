@@ -17,7 +17,7 @@ export function ProductOrderModal({
   product,
   isOpen,
   onClose,
-  bkashReceiverNumber = "01712345678",
+  bkashReceiverNumber = "01847334829",
 }: ProductOrderModalProps) {
   const [step, setStep] = useState<"ORDER_CREATE" | "PAYMENT_SUBMIT" | "SUCCESS">("ORDER_CREATE");
   const [order, setOrder] = useState<any>(null);

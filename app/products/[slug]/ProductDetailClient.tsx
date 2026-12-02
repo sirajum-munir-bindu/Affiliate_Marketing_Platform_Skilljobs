@@ -10,12 +10,14 @@ interface ProductDetailClientProps {
   product: MockProduct;
   commissionAmount: number;
   autoOpenCheckout?: boolean;
+  bkashReceiverNumber?: string;
 }
 
 export function ProductDetailClient({
   product,
   commissionAmount,
   autoOpenCheckout = false,
+  bkashReceiverNumber,
 }: ProductDetailClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(autoOpenCheckout);
   const [copied, setCopied] = useState(false);
@@ -125,6 +127,7 @@ export function ProductDetailClient({
         product={product}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        bkashReceiverNumber={bkashReceiverNumber}
       />
     </>
   );

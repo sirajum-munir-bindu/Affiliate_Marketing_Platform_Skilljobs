@@ -169,7 +169,7 @@ async function main() {
     { key: "SITE_TAGLINE", value: "বাংলাদেশের প্রিমিয়াম এডুকেশনাল অ্যাফিলিয়েট প্ল্যাটফর্ম", type: "string" },
     { key: "HERO_HEADLINE", value: "আপনার পরিচিতির নেটওয়ার্কই হতে পারে আয়ের নতুন সুযোগ!", type: "string" },
     { key: "HERO_SUBTITLE", value: "মানসম্মত কোর্স মানুষের কাছে পৌঁছে দিন এবং আপনার রেফারেলের মাধ্যমে সফল প্রতিটি বিক্রয়ে সর্বোচ্চ ৩৫% পর্যন্ত নিশ্চিত কমিশন অর্জন করুন।", type: "string" },
-    { key: "BKASH_RECEIVER_NUMBER", value: "01712345678", type: "string" },
+    { key: "BKASH_RECEIVER_NUMBER", value: "01847334829", type: "string" },
     { key: "DEFAULT_COMMISSION_RATE", value: "20.00", type: "number" },
     { key: "MIN_PAYOUT_AMOUNT", value: "500.00", type: "number" },
   ];
