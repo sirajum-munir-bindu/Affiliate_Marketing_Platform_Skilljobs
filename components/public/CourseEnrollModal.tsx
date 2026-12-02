@@ -51,7 +51,10 @@ export function CourseEnrollModal({
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 401) {
-          window.location.href = `/login?redirect=/courses/${course.slug}?checkout=true`;
+          const checkoutTarget = refCode
+            ? `/courses/${course.slug}?checkout=true&ref=${encodeURIComponent(refCode)}`
+            : `/courses/${course.slug}?checkout=true`;
+          window.location.href = `/login?redirect=${encodeURIComponent(checkoutTarget)}`;
           return;
         }
         throw new Error(data.message || "অর্ডার তৈরি করা সম্ভব হয়নি");

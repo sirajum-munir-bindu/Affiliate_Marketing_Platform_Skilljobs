@@ -52,13 +52,17 @@ export function PaymentVerificationTable({ initialPayments }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const filteredPayments = payments.filter((p) => {
+    const q = searchTerm.toLowerCase().trim();
+    const hasReferrer = Boolean(p.marketerId || p.marketerCode || p.marketerName);
     const matchesSearch =
-      p.transactionId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      !q ||
+      p.transactionId.toLowerCase().includes(q) ||
       p.senderNumber.includes(searchTerm) ||
-      p.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.marketerName && p.marketerName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (p.marketerCode && p.marketerCode.toLowerCase().includes(searchTerm.toLowerCase()));
+      p.orderNumber.toLowerCase().includes(q) ||
+      p.customerName.toLowerCase().includes(q) ||
+      (p.marketerName && p.marketerName.toLowerCase().includes(q)) ||
+      (p.marketerCode && p.marketerCode.toLowerCase().includes(q)) ||
+      (!hasReferrer && ("raw lead".includes(q) || "raw".includes(q)));
 
     if (filterStatus === "ALL") return matchesSearch;
     return matchesSearch && p.status === filterStatus;
@@ -316,9 +320,9 @@ export function PaymentVerificationTable({ initialPayments }: Props) {
               <tr className="bg-slate-50 border-b border-slate-200 text-[#64748B] font-bold uppercase tracking-wider text-[11px]">
                 <th className="py-3.5 px-4">অর্ডার নং</th>
                 <th className="py-3.5 px-4">শিক্ষার্থীর নাম</th>
-                <th className="py-3.5 px-4">কোর্স</th>
+                <th className="py-3.5 px-4">কোর্স / প্রোডাক্ট</th>
                 <th className="py-3.5 px-4">মূল্য</th>
-                <th className="py-3.5 px-4">মার্কেটার (রেফারার)</th>
+                <th className="py-3.5 px-4">রেফারার / লিড</th>
                 <th className="py-3.5 px-4">bKash নম্বর</th>
                 <th className="py-3.5 px-4">TrxID</th>
                 <th className="py-3.5 px-4">স্ট্যাটাস</th>
@@ -348,7 +352,7 @@ export function PaymentVerificationTable({ initialPayments }: Props) {
                         {formatBDT(p.amount)}
                       </td>
                       <td className="py-3.5 px-4">
-                        {p.marketerName || p.marketerCode ? (
+                        {p.marketerId || p.marketerCode || p.marketerName ? (
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5 font-bold text-[#172033]">
                               <UserCheck className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
@@ -370,8 +374,8 @@ export function PaymentVerificationTable({ initialPayments }: Props) {
                             </div>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400 bg-slate-100 px-2 py-0.5 rounded font-medium inline-block">
-                            সরাসরি (অরগ্যানিক)
+                          <span className="text-[11px] text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-md font-bold inline-block">
+                            Raw Lead
                           </span>
                         )}
                       </td>

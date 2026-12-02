@@ -1567,9 +1567,14 @@ export class DataService {
 
   // --- ORDERS & BKASH PAYMENTS ---
   static async getAllOrders() {
-    return [...mockDb.orders].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    return [...mockDb.orders]
+      .map((order) => ({
+        ...order,
+        leadType:
+          order.leadType ||
+          (order.marketerId || order.marketerCode ? "AFFILIATE" : "RAW_LEAD"),
+      }))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   private static removeOrderLinkedRecords<T extends { orderId: string }>(
@@ -1673,6 +1678,11 @@ export class DataService {
     const commissionRate = marketer && item.isAffiliateEligible ? item.commissionRate : 0;
     const commissionAmount = (price * commissionRate) / 100;
 
+    const referrerName = marketer
+      ? mockDb.users.find((u) => u.id === marketer.userId)?.name
+      : undefined;
+    const isAffiliateLead = Boolean(marketer);
+
     const orderNumber = `SKILL-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
     const newOrder: MockOrder = {
       id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1681,9 +1691,10 @@ export class DataService {
       customerName: customer.name,
       customerEmail: customer.email,
       customerPhone: customer.phone,
-      marketerId: marketer?.id,
-      marketerCode: marketer?.referralCode,
-      marketerName: marketer ? (mockDb.users.find((u) => u.id === marketer.userId)?.name) : undefined,
+      marketerId: isAffiliateLead ? marketer.id : undefined,
+      marketerCode: isAffiliateLead ? marketer.referralCode : undefined,
+      marketerName: isAffiliateLead ? referrerName : undefined,
+      leadType: isAffiliateLead ? "AFFILIATE" : "RAW_LEAD",
       itemType: product ? "PRODUCT" : "COURSE",
       productId: product?.id,
       courseId: item.id,
@@ -1735,6 +1746,9 @@ export class DataService {
       marketerId: order.marketerId,
       marketerCode: order.marketerCode,
       marketerName: order.marketerName,
+      leadType:
+        order.leadType ||
+        (order.marketerId || order.marketerCode ? "AFFILIATE" : "RAW_LEAD"),
       commissionAmount: order.commissionAmount,
       commissionRate: order.commissionRate,
       amount: order.price,

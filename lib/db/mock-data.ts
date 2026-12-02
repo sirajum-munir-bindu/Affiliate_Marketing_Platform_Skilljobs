@@ -187,6 +187,7 @@ export interface MockOrder {
   marketerId?: string;
   marketerCode?: string;
   marketerName?: string;
+  leadType?: "AFFILIATE" | "RAW_LEAD";
   itemType?: "COURSE" | "PRODUCT";
   productId?: string;
   courseId: string;
@@ -207,6 +208,7 @@ export interface MockPayment {
   marketerId?: string;
   marketerCode?: string;
   marketerName?: string;
+  leadType?: "AFFILIATE" | "RAW_LEAD";
   commissionAmount?: number;
   commissionRate?: number;
   amount: number;

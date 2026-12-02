@@ -45,7 +45,15 @@ export default function LoginPage() {
         throw new Error(data.message || "লগইন ব্যর্থ হয়েছে");
       }
 
-      window.location.href = data.redirectUrl || "/student/dashboard";
+      const searchParams =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const requestedRedirect = searchParams?.get("redirect")?.trim() || "";
+      const safeRedirect =
+        requestedRedirect.startsWith("/") && !requestedRedirect.startsWith("//")
+          ? requestedRedirect
+          : "";
+
+      window.location.href = safeRedirect || data.redirectUrl || "/student/dashboard";
     } catch (err: any) {
       setErrorMessage(err.message || "লগইন ব্যর্থ হয়েছে");
     } finally {

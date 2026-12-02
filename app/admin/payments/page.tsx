@@ -13,6 +13,12 @@ export default function AdminPaymentsPage() {
         marketerId: p.marketerId || order?.marketerId,
         marketerCode: p.marketerCode || order?.marketerCode,
         marketerName: p.marketerName || order?.marketerName,
+        leadType:
+          p.leadType ||
+          order?.leadType ||
+          (p.marketerId || order?.marketerId || p.marketerCode || order?.marketerCode
+            ? "AFFILIATE"
+            : "RAW_LEAD"),
         commissionAmount: p.commissionAmount ?? order?.commissionAmount,
         commissionRate: p.commissionRate ?? order?.commissionRate,
       };

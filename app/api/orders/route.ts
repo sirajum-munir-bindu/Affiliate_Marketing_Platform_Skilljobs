@@ -18,9 +18,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: "কোর্স বা প্রোডাক্ট আইডি আবশ্যক" }, { status: 400 });
     }
 
-    // Get referral attribution from cookie
+    // Prefer explicit referral code from current URL, fallback to attribution cookie; null => Raw Lead
     const cookieStore = cookies();
-    const refCode = cookieStore.get(REF_COOKIE_NAME)?.value || body.refCode || null;
+    const rawBodyRef = typeof body.refCode === "string" ? body.refCode.trim().toUpperCase() : "";
+    const cookieRef = cookieStore.get(REF_COOKIE_NAME)?.value?.trim().toUpperCase() || "";
+    const refCode = rawBodyRef || cookieRef || null;
 
     const order = await DataService.createOrder({
       customerId: session.userId,

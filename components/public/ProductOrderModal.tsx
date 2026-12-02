@@ -52,7 +52,10 @@ export function ProductOrderModal({
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 401) {
-          window.location.href = `/login?redirect=/products/${product.slug}?checkout=true`;
+          const checkoutTarget = refCode
+            ? `/products/${product.slug}?checkout=true&ref=${encodeURIComponent(refCode)}`
+            : `/products/${product.slug}?checkout=true`;
+          window.location.href = `/login?redirect=${encodeURIComponent(checkoutTarget)}`;
           return;
         }
         throw new Error(data.message || "অর্ডার তৈরি করা সম্ভব হয়নি");
