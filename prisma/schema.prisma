@@ -129,6 +129,7 @@ model MarketerProfile {
   experience       String?
   channels         String?
   whyJoin          String?
+  identityEvidence Json?
   totalClicks      Int             @default(0)
   totalConversions Int             @default(0)
   lifetimeEarnings Decimal         @default(0.00) @db.Decimal(12, 2)
@@ -163,6 +164,7 @@ model AffiliateApplication {
   channels           String
   marketingExperience String
   whyJoin            String
+  identityEvidence   Json?
   status             AffiliateStatus @default(PENDING)
   rejectionReason    String?
   reviewedBy         String?
@@ -204,6 +206,7 @@ model AffiliateClick {
   product         Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
   ipHash          String?
   userAgent       String?
+  deviceType      String?
   referer         String?
   landingPage     String?
   createdAt       DateTime        @default(now())
@@ -252,6 +255,9 @@ model Course {
   totalLessons        Int          @default(0)
   difficulty          String?      @default("সকল স্তরের জন্য")
   featured            Boolean      @default(false)
+  learningOutcomes    Json?
+  instructions        Json?
+  instructors         Json?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
@@ -301,6 +307,7 @@ model Product {
   productType         ProductType     @default(PHYSICAL)
   stockCount          Int             @default(0)
   brand               String?
+  highlights          Json?
   featured            Boolean         @default(false)
   categoryId          String
   category            ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)

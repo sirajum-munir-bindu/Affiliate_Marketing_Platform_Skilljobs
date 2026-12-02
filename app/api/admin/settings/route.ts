@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
 
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     const updated = await DataService.updateHomepageSettings(body, session.email);
+    revalidatePath("/");
     const [liveStats, analyticsData] = await Promise.all([
       DataService.getPlatformStats(),
       DataService.getAdminAnalyticsData(),

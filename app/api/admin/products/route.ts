@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
 
@@ -35,6 +36,8 @@ export async function POST(req: Request) {
     }
 
     const product = await DataService.createProduct(body, session.email);
+    revalidatePath("/");
+    revalidatePath("/products");
     return NextResponse.json({
       success: true,
       message: "নতুন প্রোডাক্ট সফলভাবে তৈরি করা হয়েছে!",
@@ -62,6 +65,9 @@ export async function PUT(req: Request) {
     }
 
     const updated = await DataService.updateProduct(id, updateData, session.email);
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath(`/products/${updated.slug}`);
     return NextResponse.json({
       success: true,
       message: "প্রোডাক্টের তথ্য সফলভাবে আপডেট করা হয়েছে!",
@@ -89,6 +95,8 @@ export async function DELETE(req: Request) {
     }
 
     const deleted = await DataService.deleteProduct(id, session.email);
+    revalidatePath("/");
+    revalidatePath("/products");
     return NextResponse.json({
       success: true,
       message: "প্রোডাক্ট সফলভাবে ডিলিট করা হয়েছে!",

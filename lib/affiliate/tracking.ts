@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import crypto from "crypto";
-import { mockDb, MockAffiliateClick } from "../db/mock-data";
+import { prisma } from "../db/prisma";
+import { mapClick } from "../services/prisma-mappers";
 
 export const REF_COOKIE_NAME = "skilljobs_ref_attribution";
 export const ATTRIBUTION_DAYS = 30;
@@ -76,29 +77,29 @@ export async function processAffiliateClick(params: TrackClickParams) {
     return { success: false, reason: "INVALID_REFERRAL_CODE" as const };
   }
 
-  const marketer = mockDb.marketers.find(
-    (m) => m.referralCode.toUpperCase() === cleanCode
-  );
+  const marketer = await prisma.marketerProfile.findFirst({
+    where: { referralCode: { equals: cleanCode, mode: "insensitive" } },
+    include: { user: true },
+  });
   if (!marketer || marketer.status !== "APPROVED") {
     return { success: false, reason: "INVALID_OR_INACTIVE_AFFILIATE" as const };
   }
 
-  const user = mockDb.users.find((u) => u.id === marketer.userId);
-  if (user && user.status !== "ACTIVE") {
+  if (marketer.user && marketer.user.status !== "ACTIVE") {
     return { success: false, reason: "INACTIVE_USER" as const };
   }
 
   const course = params.courseId
-    ? mockDb.courses.find((c) => c.id === params.courseId)
+    ? await prisma.course.findUnique({ where: { id: params.courseId } })
     : params.courseSlug
-    ? mockDb.courses.find((c) => c.slug === params.courseSlug)
-    : undefined;
+    ? await prisma.course.findUnique({ where: { slug: params.courseSlug } })
+    : null;
 
   const product = params.productId
-    ? mockDb.products?.find((p) => p.id === params.productId)
+    ? await prisma.product.findUnique({ where: { id: params.productId } })
     : params.productSlug
-    ? mockDb.products?.find((p) => p.slug === params.productSlug)
-    : undefined;
+    ? await prisma.product.findUnique({ where: { slug: params.productSlug } })
+    : null;
 
   const landingPage =
     params.landingPage ||
@@ -107,50 +108,58 @@ export async function processAffiliateClick(params: TrackClickParams) {
   const dedupeWindowMs = params.dedupeWindowMs ?? 2000;
 
   if (ipHash && dedupeWindowMs > 0) {
-    const cutoff = Date.now() - dedupeWindowMs;
-    const recentClick = mockDb.clicks.find(
-      (c) =>
-        c.marketerId === marketer.id &&
-        c.ipHash === ipHash &&
-        c.landingPage === landingPage &&
-        new Date(c.createdAt).getTime() >= cutoff
-    );
+    const cutoff = new Date(Date.now() - dedupeWindowMs);
+    const recentClick = await prisma.affiliateClick.findFirst({
+      where: {
+        marketerId: marketer.id,
+        ipHash,
+        landingPage,
+        createdAt: { gte: cutoff },
+      },
+      include: { course: true, product: true },
+      orderBy: { createdAt: "desc" },
+    });
     if (recentClick) {
       return {
         success: true,
         deduplicated: true,
         marketerId: marketer.id,
         referralCode: marketer.referralCode,
-        click: recentClick,
+        click: mapClick(recentClick),
       };
     }
   }
 
-  const click: MockAffiliateClick = {
-    id: `clk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    marketerId: marketer.id,
-    itemType: product ? "PRODUCT" : "COURSE",
-    courseId: course?.id,
-    courseTitleBn: course?.titleBn,
-    productId: product?.id,
-    productTitleBn: product?.titleBn,
-    landingPage,
-    ipHash,
-    userAgent: params.userAgent ? params.userAgent.slice(0, 255) : undefined,
-    deviceType: parseDeviceType(params.userAgent),
-    referer: parseRefererSource(params.referer),
-    createdAt: new Date().toISOString(),
-  };
+  const createdClick = await prisma.$transaction(async (tx) => {
+    const click = await tx.affiliateClick.create({
+      data: {
+        marketerId: marketer.id,
+        itemType: product ? "PRODUCT" : "COURSE",
+        courseId: course?.id || null,
+        productId: product?.id || null,
+        landingPage,
+        ipHash: ipHash || null,
+        userAgent: params.userAgent ? params.userAgent.slice(0, 255) : null,
+        deviceType: parseDeviceType(params.userAgent),
+        referer: parseRefererSource(params.referer),
+      },
+      include: { course: true, product: true },
+    });
 
-  mockDb.clicks.unshift(click);
-  marketer.totalClicks = (marketer.totalClicks || 0) + 1;
+    await tx.marketerProfile.update({
+      where: { id: marketer.id },
+      data: { totalClicks: { increment: 1 } },
+    });
+
+    return click;
+  });
 
   return {
     success: true,
     deduplicated: false,
     marketerId: marketer.id,
     referralCode: marketer.referralCode,
-    click,
+    click: mapClick(createdClick),
   };
 }
 

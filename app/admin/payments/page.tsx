@@ -1,29 +1,11 @@
-import { mockDb } from "@/lib/db/mock-data";
+import { DataService } from "@/lib/services/data-service";
 import { PaymentVerificationTable } from "./PaymentVerificationTable";
 import { ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminPaymentsPage() {
-  const payments = [...mockDb.payments]
-    .map((p) => {
-      const order = mockDb.orders.find((o) => o.id === p.orderId);
-      return {
-        ...p,
-        marketerId: p.marketerId || order?.marketerId,
-        marketerCode: p.marketerCode || order?.marketerCode,
-        marketerName: p.marketerName || order?.marketerName,
-        leadType:
-          p.leadType ||
-          order?.leadType ||
-          (p.marketerId || order?.marketerId || p.marketerCode || order?.marketerCode
-            ? "AFFILIATE"
-            : "RAW_LEAD"),
-        commissionAmount: p.commissionAmount ?? order?.commissionAmount,
-        commissionRate: p.commissionRate ?? order?.commissionRate,
-      };
-    })
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+export default async function AdminPaymentsPage() {
+  const payments = await DataService.getAllPayments();
 
   return (
     <div className="space-y-6">

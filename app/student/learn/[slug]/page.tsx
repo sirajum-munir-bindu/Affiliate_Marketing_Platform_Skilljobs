@@ -1,6 +1,5 @@
 import { getSession } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
-import { mockDb } from "@/lib/db/mock-data";
 import { notFound, redirect } from "next/navigation";
 import { CoursePlayer } from "./CoursePlayer";
 import Link from "next/link";
@@ -22,9 +21,7 @@ export default async function StudentLearnPage({ params }: { params: { slug: str
   // Server-side check for active enrollment
   const hasAccess =
     session.role === "ADMIN" ||
-    mockDb.enrollments.some(
-      (e) => e.customerId === session.userId && e.courseId === course.id
-    );
+    (await DataService.hasCourseAccess(session.userId, course.id));
 
   if (!hasAccess) {
     return (

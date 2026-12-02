@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
 
@@ -35,6 +36,8 @@ export async function POST(req: Request) {
     }
 
     const course = await DataService.createCourse(body, session.email);
+    revalidatePath("/");
+    revalidatePath("/courses");
     return NextResponse.json({
       success: true,
       message: "নতুন কোর্স সফলভাবে তৈরি করা হয়েছে!",
@@ -62,6 +65,9 @@ export async function PUT(req: Request) {
     }
 
     const updated = await DataService.updateCourse(id, updateData, session.email);
+    revalidatePath("/");
+    revalidatePath("/courses");
+    revalidatePath(`/courses/${updated.slug}`);
     return NextResponse.json({
       success: true,
       message: "কোর্সের তথ্য সফলভাবে আপডেট করা হয়েছে!",
@@ -89,6 +95,8 @@ export async function DELETE(req: Request) {
     }
 
     const deleted = await DataService.deleteCourse(id, session.email);
+    revalidatePath("/");
+    revalidatePath("/courses");
     return NextResponse.json({
       success: true,
       message: "কোর্স সফলভাবে ডিলিট করা হয়েছে!",

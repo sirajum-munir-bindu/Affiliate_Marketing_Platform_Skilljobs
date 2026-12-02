@@ -1,10 +1,10 @@
-import { mockDb } from "@/lib/db/mock-data";
+import { DataService } from "@/lib/services/data-service";
 import { ShieldAlert, User, Clock, FileText } from "lucide-react";
 
-export default function AdminAuditLogsPage() {
-  const logs = [...mockDb.auditLogs].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+export const dynamic = "force-dynamic";
+
+export default async function AdminAuditLogsPage() {
+  const logs = await DataService.getAuditLogs();
 
   return (
     <div className="space-y-6">

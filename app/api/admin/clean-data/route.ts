@@ -1,21 +1,20 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/session";
-import { mockDb } from "@/lib/db/mock-data";
+import { DataService } from "@/lib/services/data-service";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
     const session = await requireRole(["ADMIN"]);
 
-    // Wipe all data in mockDb
-    mockDb.reset();
+    await DataService.cleanAllData(session.email);
 
     return NextResponse.json({
       success: true,
       message: "ডাটাবেজের সকল পরীক্ষামূলক ডাটা সফলভাবে মুছে ফেলা হয়েছে এবং রিসেট সম্পন্ন হয়েছে।",
       superAdmin: {
-        email: "admin@skilljobs.com",
+        email: session.email,
         role: "ADMIN",
       },
     });

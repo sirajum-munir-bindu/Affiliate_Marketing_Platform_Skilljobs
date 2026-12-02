@@ -1,12 +1,12 @@
 import { Star, Quote } from "lucide-react";
-import { MockTestimonial, mockDb } from "@/lib/db/mock-data";
+import type { MockTestimonial } from "@/lib/db/mock-data";
 
 interface TestimonialsSectionProps {
   testimonials?: MockTestimonial[];
 }
 
 export function TestimonialsSection({ testimonials: initialTestimonials }: TestimonialsSectionProps) {
-  const allTestimonials = initialTestimonials || mockDb.testimonials || [];
+  const allTestimonials = initialTestimonials || [];
   const publishedTestimonials = allTestimonials.filter((item) => item.isPublished !== false);
 
   if (publishedTestimonials.length === 0) {

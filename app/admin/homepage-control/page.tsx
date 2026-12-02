@@ -3,6 +3,8 @@ import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
 import { HomepageControlClient } from "./HomepageControlClient";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "হোমপেজ ভিডিও ও কাউন্টার কন্ট্রোল | Skilljobs Admin",
 };

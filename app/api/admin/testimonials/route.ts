@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { DataService } from "@/lib/services/data-service";
 
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
     }
 
     const created = await DataService.createTestimonial(body, session.email);
+    revalidatePath("/");
     return NextResponse.json({
       success: true,
       message: "নতুন রিভিউ সফলভাবে যুক্ত করা হয়েছে!",
@@ -57,6 +59,7 @@ export async function PUT(req: Request) {
     }
 
     const updated = await DataService.updateTestimonial(id, updateData, session.email);
+    revalidatePath("/");
     return NextResponse.json({
       success: true,
       message: "রিভিউ সফলভাবে আপডেট করা হয়েছে!",
@@ -84,6 +87,7 @@ export async function DELETE(req: Request) {
     }
 
     await DataService.deleteTestimonial(id, session.email);
+    revalidatePath("/");
     return NextResponse.json({
       success: true,
       message: "রিভিউ সফলভাবে মুছে ফেলা হয়েছে!",

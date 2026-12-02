@@ -1,5 +1,4 @@
 import { DataService } from "@/lib/services/data-service";
-import { mockDb } from "@/lib/db/mock-data";
 import { formatBDT, formatBnNumber } from "@/lib/utilities/cn";
 import { AdminCharts } from "@/components/admin/AdminCharts";
 import Link from "next/link";
@@ -33,15 +32,16 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  const [stats, applications, analyticsData] = await Promise.all([
+  const [stats, applications, analyticsData, allPayments] = await Promise.all([
     DataService.getAdminOverviewStats(),
     DataService.getAffiliateApplications(),
     DataService.getAdminAnalyticsData(),
+    DataService.getAllPayments(),
   ]);
 
   const pendingApps = applications.filter((a) => a.status === "PENDING");
 
-  const pendingPayments = mockDb.payments
+  const pendingPayments = allPayments
     .filter((p) => p.status === "SUBMITTED")
     .slice(0, 5);
 
