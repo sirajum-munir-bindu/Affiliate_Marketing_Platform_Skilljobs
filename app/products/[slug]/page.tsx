@@ -67,7 +67,11 @@ export default async function ProductDetailPage({
                 <span>{product.categoryNameBn}</span>
                 <span>•</span>
                 <span>
-                  {product.productType === "DIGITAL" ? "ডিজিটাল প্রোডাক্ট" : "ফিজিক্যাল প্রোডাক্ট"}
+                  {product.productType === "EXTERNAL"
+                    ? "এক্সটার্নাল ওয়েবসাইট প্রোডাক্ট"
+                    : product.productType === "DIGITAL"
+                    ? "ডিজিটাল প্রোডাক্ট"
+                    : "ফিজিক্যাল প্রোডাক্ট"}
                 </span>
               </div>
 
@@ -86,7 +90,9 @@ export default async function ProductDetailPage({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Truck className="w-4 h-4 text-[#60A5FA]" />
-                  {product.productType === "DIGITAL"
+                  {product.productType === "EXTERNAL"
+                    ? "ডিরেক্ট ওয়েবসাইট ভিজিট"
+                    : product.productType === "DIGITAL"
                     ? "ইনস্ট্যান্ট ডিজিটাল ডেলিভারি"
                     : `স্টক উপলব্ধ: ${formatBnNumber(product.stockCount)} টি`}
                 </span>

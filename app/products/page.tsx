@@ -5,7 +5,8 @@ import { getSession } from "@/lib/auth/session";
 import { formatBDT, formatBnNumber } from "@/lib/utilities/cn";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Package, ShoppingBag } from "lucide-react";
+import { Package, ShoppingBag, ExternalLink, Globe } from "lucide-react";
+import { ProductMediaStrip, getSafeExternalUrl } from "@/components/public/ProductMediaStrip";
 import {
   processAffiliateClick,
   extractRequestContext,
@@ -117,6 +118,8 @@ export default async function ProductsPage({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredProducts.map((product) => {
+              const externalUrl = getSafeExternalUrl(product.externalUrl);
+              const isExternal = product.productType === "EXTERNAL" || Boolean(externalUrl);
               const commissionAmount = Math.round((product.price * product.commissionRate) / 100);
               const discountPercent =
                 product.originalPrice > product.price
@@ -125,32 +128,77 @@ export default async function ProductsPage({
                     )
                   : 0;
 
+              let externalHost = "";
+              if (externalUrl) {
+                try {
+                  externalHost = new URL(externalUrl).hostname.replace(/^www\./, "");
+                } catch {
+                  externalHost = "";
+                }
+              }
+
               return (
                 <div
                   key={product.id}
                   className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:border-[#E53945]/40 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group"
                 >
                   <div>
-                    <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                      <img
-                        src={product.thumbnail}
-                        alt={product.titleBn}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      {product.isAffiliateEligible && isMarketer && (
-                        <div className="absolute top-3 left-3 bg-[#E53945] text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-sm">
-                          {product.commissionRate}% কমিশন
+                    {externalUrl ? (
+                      <a
+                        href={externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="relative aspect-video w-full overflow-hidden bg-slate-100 block"
+                      >
+                        <ProductMediaStrip product={product} />
+                        {product.isAffiliateEligible && isMarketer && (
+                          <div className="absolute top-3 left-3 bg-[#E53945] text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-sm">
+                            {product.commissionRate}% কমিশন
+                          </div>
+                        )}
+                        <div className="absolute top-3 right-3 bg-blue-600/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">
+                          <Globe className="w-3 h-3" />
+                          <span>ওয়েবসাইট</span>
                         </div>
-                      )}
-                      <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded">
-                        {product.categoryNameBn}
-                      </div>
-                    </div>
+                        <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded">
+                          {product.categoryNameBn}
+                        </div>
+                      </a>
+                    ) : (
+                      <Link
+                        href={`/products/${product.slug}`}
+                        className="relative aspect-video w-full overflow-hidden bg-slate-100 block"
+                      >
+                        <ProductMediaStrip product={product} />
+                        {product.isAffiliateEligible && isMarketer && (
+                          <div className="absolute top-3 left-3 bg-[#E53945] text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-sm">
+                            {product.commissionRate}% কমিশন
+                          </div>
+                        )}
+                        <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded">
+                          {product.categoryNameBn}
+                        </div>
+                      </Link>
+                    )}
 
                     <div className="p-6 space-y-3">
-                      <h2 className="font-bold text-lg text-[#172033] line-clamp-2 group-hover:text-[#E53945] transition-colors">
-                        {product.titleBn}
-                      </h2>
+                      {externalUrl ? (
+                        <a
+                          href={externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-lg text-[#172033] line-clamp-2 group-hover:text-[#E53945] transition-colors block"
+                        >
+                          {product.titleBn}
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/products/${product.slug}`}
+                          className="font-bold text-lg text-[#172033] line-clamp-2 group-hover:text-[#E53945] transition-colors block"
+                        >
+                          {product.titleBn}
+                        </Link>
+                      )}
                       <p className="text-xs text-[#475569] line-clamp-2 leading-relaxed">
                         {product.summaryBn}
                       </p>
@@ -158,7 +206,9 @@ export default async function ProductsPage({
                       <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
                         <span>{product.brand || "Skilljobs Store"}</span>
                         <span className="font-semibold text-emerald-700">
-                          {product.productType === "DIGITAL"
+                          {isExternal
+                            ? externalHost || "এক্সটার্নাল লিংক"
+                            : product.productType === "DIGITAL"
                             ? "ডিজিটাল প্রোডাক্ট"
                             : product.stockCount > 0
                             ? `স্টক: ${formatBnNumber(product.stockCount)}`
@@ -166,32 +216,44 @@ export default async function ProductsPage({
                         </span>
                       </div>
 
-                      <div className="bg-slate-50 p-3.5 rounded-xl space-y-1.5 border border-slate-100">
-                        <div className="flex items-baseline justify-between">
-                          <div>
-                            <span className="text-xl font-black text-[#172033]">
-                              {formatBDT(product.price)}
-                            </span>
-                            {product.originalPrice > product.price && (
-                              <span className="text-xs text-slate-400 line-through ml-2">
-                                {formatBDT(product.originalPrice)}
+                      {product.price > 0 ? (
+                        <div className="bg-slate-50 p-3.5 rounded-xl space-y-1.5 border border-slate-100">
+                          <div className="flex items-baseline justify-between">
+                            <div>
+                              <span className="text-xl font-black text-[#172033]">
+                                {formatBDT(product.price)}
+                              </span>
+                              {product.originalPrice > product.price && (
+                                <span className="text-xs text-slate-400 line-through ml-2">
+                                  {formatBDT(product.originalPrice)}
+                                </span>
+                              )}
+                            </div>
+                            {!isMarketer && discountPercent > 0 && (
+                              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                                {discountPercent}% ছাড়
                               </span>
                             )}
                           </div>
-                          {!isMarketer && discountPercent > 0 && (
-                            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                              {discountPercent}% ছাড়
-                            </span>
+
+                          {product.isAffiliateEligible && isMarketer && (
+                            <div className="text-xs font-bold text-[#16A34A] flex items-center justify-between pt-1 border-t border-slate-200/60">
+                              <span>প্রতি বিক্রয়ে আয়:</span>
+                              <span>{formatBDT(commissionAmount)}</span>
+                            </div>
                           )}
                         </div>
-
-                        {product.isAffiliateEligible && isMarketer && (
-                          <div className="text-xs font-bold text-[#16A34A] flex items-center justify-between pt-1 border-t border-slate-200/60">
-                            <span>প্রতি বিক্রয়ে আয়:</span>
-                            <span>{formatBDT(commissionAmount)}</span>
+                      ) : (
+                        externalUrl && (
+                          <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-100 flex items-center justify-between text-xs font-bold text-blue-700">
+                            <span className="inline-flex items-center gap-1.5 truncate">
+                              <Globe className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{externalHost || "ওয়েবসাইট ভিজিট"}</span>
+                            </span>
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                           </div>
-                        )}
-                      </div>
+                        )
+                      )}
                     </div>
                   </div>
 
@@ -202,13 +264,25 @@ export default async function ProductsPage({
                     >
                       বিস্তারিত
                     </Link>
-                    <Link
-                      href={`/products/${product.slug}?checkout=true`}
-                      className="text-center py-2.5 px-3 rounded-xl bg-[#E53945] hover:bg-[#D12B37] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>অর্ডার করুন</span>
-                    </Link>
+                    {externalUrl ? (
+                      <a
+                        href={externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-center py-2.5 px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>ভিজিট করুন</span>
+                      </a>
+                    ) : (
+                      <Link
+                        href={`/products/${product.slug}?checkout=true`}
+                        className="text-center py-2.5 px-3 rounded-xl bg-[#E53945] hover:bg-[#D12B37] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>অর্ডার করুন</span>
+                      </Link>
+                    )}
                   </div>
                 </div>
               );

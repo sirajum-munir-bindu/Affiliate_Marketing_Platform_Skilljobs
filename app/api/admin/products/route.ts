@@ -28,7 +28,10 @@ export async function POST(req: Request) {
       );
     }
 
-    if (body.price === undefined || Number(body.price) < 0) {
+    if (
+      body.productType !== "EXTERNAL" &&
+      (body.price === undefined || Number(body.price) < 0)
+    ) {
       return NextResponse.json(
         { success: false, message: "সঠিক প্রোডাক্ট মূল্য প্রদান করুন" },
         { status: 400 }

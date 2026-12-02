@@ -23,7 +23,10 @@ import {
   Layers,
   Check,
   Box,
+  Globe,
+  Images,
 } from "lucide-react";
+import { ProductMediaStrip, getSafeExternalUrl } from "@/components/public/ProductMediaStrip";
 
 interface ProductManagementClientProps {
   initialProducts: MockProduct[];
@@ -45,6 +48,8 @@ const DEFAULT_FORM: Partial<MockProduct> = {
   descriptionBn: "",
   thumbnail:
     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80",
+  galleryImages: [],
+  externalUrl: "",
   price: 1500,
   originalPrice: 2000,
   commissionRate: 20,
@@ -75,6 +80,7 @@ export function ProductManagementClient({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<MockProduct | null>(null);
   const [formData, setFormData] = useState<Partial<MockProduct>>(DEFAULT_FORM);
+  const [gallerySlots, setGallerySlots] = useState<[string, string, string, string]>(["", "", "", ""]);
   const [highlightsText, setHighlightsText] = useState(DEFAULT_HIGHLIGHTS.join("\n"));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -140,6 +146,7 @@ export function ProductManagementClient({
       categorySlug: defaultCat?.slug || "tech-gadgets",
       categoryNameBn: defaultCat?.nameBn || "টেক ও গ্যাজেট",
     });
+    setGallerySlots(["", "", "", ""]);
     setHighlightsText(DEFAULT_HIGHLIGHTS.join("\n"));
     setShowInlineCategoryForm(false);
     setIsModalOpen(true);
@@ -148,6 +155,13 @@ export function ProductManagementClient({
   const openEditModal = (product: MockProduct) => {
     setEditingProduct(product);
     setFormData({ ...product });
+    const existingGallery = product.galleryImages || [];
+    setGallerySlots([
+      existingGallery[0] || "",
+      existingGallery[1] || "",
+      existingGallery[2] || "",
+      existingGallery[3] || "",
+    ]);
     setHighlightsText((product.highlights || DEFAULT_HIGHLIGHTS).join("\n"));
     setShowInlineCategoryForm(false);
     setIsModalOpen(true);
@@ -246,8 +260,12 @@ export function ProductManagementClient({
     e.preventDefault();
     setIsSubmitting(true);
     try {
+      const cleanedGallery = gallerySlots.map((u) => u.trim()).filter(Boolean).slice(0, 4);
       const payload = {
         ...formData,
+        galleryImages: cleanedGallery,
+        externalUrl: formData.externalUrl?.trim() || "",
+        thumbnail: formData.thumbnail?.trim() || cleanedGallery[0] || DEFAULT_FORM.thumbnail,
         price: Number(formData.price) || 0,
         originalPrice: Number(formData.originalPrice) || Number(formData.price) || 0,
         commissionRate: Number(formData.commissionRate) ?? 20,
@@ -486,9 +504,10 @@ export function ProductManagementClient({
           onChange={(e) => setTypeFilter(e.target.value)}
           className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700"
         >
-          <option value="ALL">সব ধরন (Physical/Digital)</option>
+          <option value="ALL">সব ধরন (All Types)</option>
           <option value="PHYSICAL">ফিজিক্যাল প্রোডাক্ট</option>
           <option value="DIGITAL">ডিজিটাল প্রোডাক্ট</option>
+          <option value="EXTERNAL">এক্সটার্নাল ওয়েবসাইট প্রোডাক্ট</option>
         </select>
       </div>
 
@@ -519,12 +538,8 @@ export function ProductManagementClient({
                 className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl transition-all flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative aspect-video w-full bg-slate-100 overflow-hidden">
-                    <img
-                      src={product.thumbnail}
-                      alt={product.titleBn}
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="relative aspect-video w-full bg-slate-100 overflow-hidden group">
+                    <ProductMediaStrip product={product} />
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
                       <span
                         className={`text-[10px] font-black px-2.5 py-1 rounded-lg shadow-xs ${
@@ -558,7 +573,11 @@ export function ProductManagementClient({
                     </button>
 
                     <div className="absolute bottom-3 left-3 bg-black/75 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-md">
-                      {product.productType === "DIGITAL" ? "ডিজিটাল" : `স্টক: ${formatBnNumber(product.stockCount)}`}
+                      {product.productType === "EXTERNAL" || getSafeExternalUrl(product.externalUrl)
+                        ? "এক্সটার্নাল ওয়েবসাইট"
+                        : product.productType === "DIGITAL"
+                        ? "ডিজিটাল"
+                        : `স্টক: ${formatBnNumber(product.stockCount)}`}
                     </div>
                     <div className="absolute bottom-3 right-3 bg-black/75 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">
                       <Tag className="w-3 h-3" />
@@ -580,21 +599,35 @@ export function ProductManagementClient({
                       {product.summaryBn}
                     </p>
 
-                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-base font-black text-slate-900">
-                          {formatBDT(product.price)}
-                        </span>
-                        {product.originalPrice > product.price && (
-                          <span className="text-xs text-slate-400 line-through ml-2">
-                            {formatBDT(product.originalPrice)}
-                          </span>
-                        )}
-                      </div>
-                      {product.isAffiliateEligible && (
-                        <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
-                          কমিশন: {formatBDT(commissionAmt)}
-                        </span>
+                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                      {getSafeExternalUrl(product.externalUrl) ? (
+                        <a
+                          href={getSafeExternalUrl(product.externalUrl)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-blue-600 hover:underline inline-flex items-center gap-1.5 truncate"
+                        >
+                          <Globe className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{product.externalUrl}</span>
+                        </a>
+                      ) : (
+                        <>
+                          <div>
+                            <span className="text-base font-black text-slate-900">
+                              {formatBDT(product.price)}
+                            </span>
+                            {product.originalPrice > product.price && (
+                              <span className="text-xs text-slate-400 line-through ml-2">
+                                {formatBDT(product.originalPrice)}
+                              </span>
+                            )}
+                          </div>
+                          {product.isAffiliateEligible && (
+                            <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
+                              কমিশন: {formatBDT(commissionAmt)}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -835,13 +868,14 @@ export function ProductManagementClient({
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        productType: e.target.value as "PHYSICAL" | "DIGITAL",
+                        productType: e.target.value as "PHYSICAL" | "DIGITAL" | "EXTERNAL",
                       })
                     }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
                   >
                     <option value="PHYSICAL">ফিজিক্যাল প্রোডাক্ট (Physical)</option>
                     <option value="DIGITAL">ডিজিটাল প্রোডাক্ট (Digital)</option>
+                    <option value="EXTERNAL">অন্য ওয়েবসাইটের প্রোডাক্ট (External Link)</option>
                   </select>
                 </div>
 
@@ -865,7 +899,70 @@ export function ProductManagementClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">প্রোডাক্ট ছবির URL</label>
+                <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-blue-600" />
+                  <span>ওয়েবসাইট লিংক (External Website URL — ঐচ্ছিক)</span>
+                </label>
+                <input
+                  type="url"
+                  value={formData.externalUrl || ""}
+                  onChange={(e) => setFormData({ ...formData, externalUrl: e.target.value })}
+                  placeholder="https://example.com/your-product-or-collection"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-blue-200 bg-blue-50/40 focus:bg-white text-xs font-mono"
+                />
+                <p className="text-[11px] text-slate-500">
+                  ওয়েবসাইট লিংক দিলে ইউজার কার্ড বা ছবিতে ক্লিক করলেই সরাসরি ওই ওয়েবসাইটে চলে যাবে।
+                </p>
+              </div>
+
+              <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Images className="w-4 h-4 text-[#E53945]" />
+                    <span>২ থেকে ৪টি ইমেজ গ্যালারি (পাশাপাশি শোকেস কার্ড)</span>
+                  </label>
+                  <span className="text-[10px] font-bold text-slate-500">
+                    {gallerySlots.filter((s) => s.trim()).length}/4 ছবি
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[0, 1, 2, 3].map((slotIdx) => (
+                    <input
+                      key={slotIdx}
+                      type="url"
+                      value={gallerySlots[slotIdx]}
+                      onChange={(e) => {
+                        const next = [...gallerySlots] as [string, string, string, string];
+                        next[slotIdx] = e.target.value;
+                        setGallerySlots(next);
+                      }}
+                      placeholder={`ছবি ${slotIdx + 1} URL (https://...)`}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  ))}
+                </div>
+
+                {gallerySlots.filter((s) => s.trim()).length >= 2 && (
+                  <div className="pt-2">
+                    <div className="text-[11px] font-bold text-slate-600 mb-1.5">লাইভ কার্ড প্রিভিউ:</div>
+                    <div className="aspect-video max-w-sm rounded-xl overflow-hidden border border-slate-200">
+                      <ProductMediaStrip
+                        product={{
+                          titleBn: formData.titleBn || "Preview",
+                          thumbnail: formData.thumbnail || "",
+                          galleryImages: gallerySlots.map((s) => s.trim()).filter(Boolean),
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700">
+                  মূল থাম্বনেইল ছবির URL (গ্যালারি ফাঁকা থাকলে ব্যবহৃত হবে)
+                </label>
                 <input
                   type="url"
                   value={formData.thumbnail || ""}

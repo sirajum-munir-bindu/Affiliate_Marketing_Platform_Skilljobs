@@ -36,6 +36,7 @@ enum CourseStatus {
 enum ProductType {
   PHYSICAL
   DIGITAL
+  EXTERNAL
 }
 
 enum CatalogItemType {
@@ -299,6 +300,8 @@ model Product {
   summaryBn           String
   descriptionBn       String          @db.Text
   thumbnail           String
+  galleryImages       Json?
+  externalUrl         String?
   price               Decimal         @db.Decimal(10, 2)
   originalPrice       Decimal         @db.Decimal(10, 2)
   commissionRate      Decimal         @default(20.00) @db.Decimal(5, 2)

@@ -173,6 +173,8 @@ export function mapProduct(row: ProductWithCategory): MockProduct {
     summaryBn: row.summaryBn,
     descriptionBn: row.descriptionBn,
     thumbnail: row.thumbnail,
+    galleryImages: asStringArray(row.galleryImages),
+    externalUrl: row.externalUrl || undefined,
     price: toNumber(row.price),
     originalPrice: toNumber(row.originalPrice),
     commissionRate: toNumber(row.commissionRate),

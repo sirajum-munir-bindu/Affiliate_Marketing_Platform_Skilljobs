@@ -77,6 +77,8 @@ export interface MockProduct {
   summaryBn: string;
   descriptionBn: string;
   thumbnail: string;
+  galleryImages?: string[];
+  externalUrl?: string;
   price: number;
   originalPrice: number;
   commissionRate: number; // percentage, e.g. 20
@@ -84,7 +86,7 @@ export interface MockProduct {
   status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "ARCHIVED";
   categorySlug: string;
   categoryNameBn: string;
-  productType: "PHYSICAL" | "DIGITAL";
+  productType: "PHYSICAL" | "DIGITAL" | "EXTERNAL";
   stockCount: number;
   brand?: string;
   highlights?: string[];

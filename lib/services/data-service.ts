@@ -1037,6 +1037,26 @@ export class DataService {
     const highlights = Array.isArray(data.highlights)
       ? data.highlights.map((h) => h.trim()).filter(Boolean)
       : undefined;
+    const galleryImages = Array.isArray(data.galleryImages)
+      ? data.galleryImages.map((u) => u.trim()).filter(Boolean).slice(0, 4)
+      : undefined;
+
+    const rawExternalUrl = data.externalUrl?.trim() || "";
+    if (rawExternalUrl && !/^https?:\/\//i.test(rawExternalUrl)) {
+      throw new Error("সঠিক ওয়েবসাইট লিংক (http:// বা https://) প্রদান করুন।");
+    }
+
+    const resolvedProductType: "PHYSICAL" | "DIGITAL" | "EXTERNAL" =
+      data.productType === "EXTERNAL"
+        ? "EXTERNAL"
+        : data.productType === "DIGITAL"
+        ? "DIGITAL"
+        : rawExternalUrl
+        ? "EXTERNAL"
+        : "PHYSICAL";
+
+    const resolvedThumbnail =
+      data.thumbnail?.trim() || galleryImages?.[0] || DEFAULT_PRODUCT_THUMBNAIL;
 
     const created = await prisma.product.create({
       data: {
@@ -1048,16 +1068,21 @@ export class DataService {
         descriptionBn:
           data.descriptionBn?.trim() ||
           "এই প্রোডাক্টটি প্রিমিয়াম মানের এবং অ্যাফিলিয়েট পার্টনারদের প্রচারের জন্য উচ্চ কনভার্সন উপযোগী।",
-        thumbnail: data.thumbnail?.trim() || DEFAULT_PRODUCT_THUMBNAIL,
+        thumbnail: resolvedThumbnail,
+        galleryImages:
+          galleryImages && galleryImages.length > 0
+            ? (galleryImages as Prisma.InputJsonValue)
+            : undefined,
+        externalUrl: rawExternalUrl || null,
         price,
         originalPrice,
         commissionRate: Math.max(0, Math.min(100, Number(data.commissionRate ?? 20))),
         isAffiliateEligible: data.isAffiliateEligible ?? true,
         status: data.status || "PUBLISHED",
         categoryId: category.id,
-        productType: data.productType === "DIGITAL" ? "DIGITAL" : "PHYSICAL",
+        productType: resolvedProductType,
         stockCount:
-          data.productType === "DIGITAL"
+          resolvedProductType === "DIGITAL" || resolvedProductType === "EXTERNAL"
             ? Number(data.stockCount ?? 999)
             : Math.max(0, Number(data.stockCount ?? 50)),
         brand: data.brand?.trim() || "Skilljobs Store",
@@ -1109,6 +1134,24 @@ export class DataService {
       data.highlights !== undefined
         ? data.highlights.map((h) => h.trim()).filter(Boolean)
         : undefined;
+    const galleryImages =
+      data.galleryImages !== undefined
+        ? data.galleryImages.map((u) => u.trim()).filter(Boolean).slice(0, 4)
+        : undefined;
+
+    let nextExternalUrl: string | null | undefined = undefined;
+    if (data.externalUrl !== undefined) {
+      const trimmedUrl = data.externalUrl.trim();
+      if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
+        throw new Error("সঠিক ওয়েবসাইট লিংক (http:// বা https://) প্রদান করুন।");
+      }
+      nextExternalUrl = trimmedUrl || null;
+    }
+
+    const nextThumbnail =
+      data.thumbnail !== undefined
+        ? data.thumbnail.trim() || galleryImages?.[0] || current.thumbnail
+        : undefined;
 
     const updated = await prisma.product.update({
       where: { id },
@@ -1119,7 +1162,12 @@ export class DataService {
         sku: data.sku !== undefined ? data.sku?.trim() || null : undefined,
         summaryBn: data.summaryBn !== undefined ? data.summaryBn.trim() : undefined,
         descriptionBn: data.descriptionBn !== undefined ? data.descriptionBn.trim() : undefined,
-        thumbnail: data.thumbnail !== undefined ? data.thumbnail.trim() : undefined,
+        thumbnail: nextThumbnail,
+        galleryImages:
+          galleryImages !== undefined
+            ? ((galleryImages.length > 0 ? galleryImages : []) as Prisma.InputJsonValue)
+            : undefined,
+        externalUrl: nextExternalUrl,
         price: data.price !== undefined ? Math.max(0, Number(data.price)) : undefined,
         originalPrice:
           data.originalPrice !== undefined ? Math.max(0, Number(data.originalPrice)) : undefined,
